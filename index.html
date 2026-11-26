@@ -1,80 +1,131 @@
-
-
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>星际收集者</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>星海街机 · 游戏大厅</title>
+  <link rel="stylesheet" href="arcade.css" />
 </head>
 <body>
-  <main class="game-shell">
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark">✦</span>
-        <span>星际收集者</span>
-      </div>
-      <div class="stats">
-        <div class="stat"><span>得分</span><strong id="score">0</strong></div>
-        <div class="stat"><span>等级</span><strong id="level">1</strong></div>
-        <div class="stat"><span>生命</span><strong id="lives">3</strong></div>
-      </div>
-      <button id="soundButton" class="icon-button" aria-label="切换音效">🔊</button>
+  <main class="arcade-shell">
+    <header class="arcade-header">
+      <a class="arcade-brand" href="index.html"><span>✦</span> 星海街机</a>
+      <span class="header-note">挑选一场属于你的冒险</span>
     </header>
 
-    <section class="game-card">
-      <canvas id="gameCanvas" width="960" height="540" aria-label="游戏画布"></canvas>
-
-      <div id="startScreen" class="overlay">
-        <div class="overlay-panel">
-          <div class="planet">🪐</div>
-          <p class="eyebrow">深空任务 01</p>
-          <h1>星际收集者</h1>
-          <p>躲开陨石，收集散落的星晶。</p>
-          <button id="startButton" class="primary-button">开始游戏</button>
-          <div class="controls">
-            <span><kbd>←</kbd><kbd>→</kbd> 移动</span>
-            <span><kbd>空格</kbd> 加速</span>
-            <span><kbd>J</kbd> 发射导弹</span>
-          </div>
-        </div>
-      </div>
-
-      <div id="levelUpScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="levelUpTitle">
-        <div class="overlay-panel upgrade-panel">
-          <div class="planet">✨</div>
-          <p class="eyebrow">飞船强化</p>
-          <h2 id="levelUpTitle">升至等级 <span id="levelUpLevel">2</span></h2>
-          <p>选择一项强化，继续你的深空任务。</p>
-          <div id="upgradeChoices" class="upgrade-choices"></div>
-        </div>
-      </div>
-
-      <div id="gameOverScreen" class="overlay hidden">
-        <div class="overlay-panel leaderboard-panel">
-          <div class="planet">🌟</div>
-          <p class="eyebrow">任务结束</p>
-          <h2 id="gameOverTitle">太空之旅结束</h2>
-          <p>本次得分：<strong id="finalScore">0</strong></p>
-          <div class="leaderboard">
-            <div class="leaderboard-title"><span>排名</span><span>得分</span><span>时间</span></div>
-            <ol id="leaderboardList"></ol>
-          </div>
-          <button id="restartButton" class="primary-button">再次挑战</button>
-          <button id="clearLeaderboardButton" class="text-button" type="button">清空排行榜</button>
-        </div>
-      </div>
+    <section class="intro">
+      <p class="eyebrow">ARCADE SELECT</p>
+      <h1>今天想玩点什么？</h1>
+      <p>七种玩法，七场不同的冒险。选好游戏，马上出发。</p>
     </section>
 
-    <footer>
-      <span id="statusText">准备出发</span>
-      <span class="hint">收集星晶 · 避开陨石</span>
-      <a class="arcade-link" href="arcade.html">游戏大厅 ↗</a>
+    <section class="game-list" aria-label="游戏列表">
+      <article class="game-tile collector-tile">
+        <div class="tile-art" aria-hidden="true">
+          <span class="orbit orbit-one"></span>
+          <span class="orbit orbit-two"></span>
+          <span class="tile-icon">🚀</span>
+          <span class="art-crystal">✦</span>
+        </div>
+        <div class="tile-content">
+          <div class="tile-meta"><span>街机驾驶</span><span>01</span></div>
+          <h2>星际收集者</h2>
+          <p>穿梭陨石雨，收集星晶并不断强化飞船。</p>
+          <div class="tag-row"><span>躲避</span><span>收集</span><span>飞船升级</span></div>
+          <a class="play-link" href="collector.html">开始任务 <span>→</span></a>
+        </div>
+      </article>
+
+      <article class="game-tile survivor-tile">
+        <div class="tile-art" aria-hidden="true">
+          <span class="moon"></span>
+          <span class="enemy enemy-one">✦</span>
+          <span class="enemy enemy-two">✦</span>
+          <span class="tile-icon survivor-icon">✧</span>
+          <span class="art-spark">✦</span>
+        </div>
+        <div class="tile-content">
+          <div class="tile-meta"><span>弹幕生存</span><span>02</span></div>
+          <h2>星蚀幸存者</h2>
+          <p>迎战不断涌来的星蚀生物，自动施法、收集经验，选择强化活下去。</p>
+          <div class="tag-row"><span>自动攻击</span><span>敌潮</span><span>随机构筑</span></div>
+          <a class="play-link" href="survivor.html">开始生存 <span>→</span></a>
+        </div>
+      </article>
+
+      <article class="game-tile defense-tile">
+        <div class="tile-art" aria-hidden="true">
+          <span class="orbit orbit-one"></span><span class="orbit orbit-two"></span>
+          <span class="tile-icon">🛡️</span><span class="art-crystal">✦</span>
+        </div>
+        <div class="tile-content">
+          <div class="tile-meta"><span>塔防策略</span><span>03</span></div>
+          <h2>轨道防线</h2>
+          <p>部署并升级炮塔，守住能源核心，抵御一波波来袭的敌人。</p>
+          <div class="tag-row"><span>炮塔部署</span><span>资源管理</span><span>波次防守</span></div>
+          <a class="play-link" href="mini-game.html?game=orbital">部署防线 <span>→</span></a>
+        </div>
+      </article>
+
+      <article class="game-tile blocks-tile">
+        <div class="tile-art" aria-hidden="true">
+          <span class="tile-icon">🧩</span><span class="block-art block-a"></span><span class="block-art block-b"></span>
+        </div>
+        <div class="tile-content">
+          <div class="tile-meta"><span>益智消除</span><span>04</span></div>
+          <h2>量子方块</h2>
+          <p>旋转和排列下落方块，填满整行消除，挑战更高速度与连击。</p>
+          <div class="tag-row"><span>方块旋转</span><span>连锁消除</span><span>分数挑战</span></div>
+          <a class="play-link" href="mini-game.html?game=blocks">开始消除 <span>→</span></a>
+        </div>
+      </article>
+
+      <article class="game-tile station-tile">
+        <div class="tile-art" aria-hidden="true">
+          <span class="orbit orbit-one"></span><span class="tile-icon">🛰️</span><span class="art-spark">✦</span>
+        </div>
+        <div class="tile-content">
+          <div class="tile-meta"><span>轻经营</span><span>05</span></div>
+          <h2>星港经营者</h2>
+          <p>平衡能源、氧气、船体与资金，在随机事件中维持空间站运转。</p>
+          <div class="tag-row"><span>回合决策</span><span>资源平衡</span><span>随机事件</span></div>
+          <a class="play-link" href="mini-game.html?game=station">管理星港 <span>→</span></a>
+        </div>
+      </article>
+
+      <article class="game-tile tactics-tile">
+        <div class="tile-art" aria-hidden="true">
+          <span class="tile-icon">♟</span><span class="art-spark">✦</span>
+          <span class="enemy enemy-one">☄</span><span class="enemy enemy-two">☄</span>
+        </div>
+        <div class="tile-content">
+          <div class="tile-meta"><span>回合战术</span><span>06</span></div>
+          <h2>虫洞棋局</h2>
+          <p>在网格战场上逐步移动、近战或防守，清理敌军守护航线。</p>
+          <div class="tag-row"><span>网格战场</span><span>回合制</span><span>近战策略</span></div>
+          <a class="play-link" href="mini-game.html?game=tactics">进入战场 <span>→</span></a>
+        </div>
+      </article>
+
+      <article class="game-tile delivery-tile">
+        <div class="tile-art" aria-hidden="true">
+          <span class="orbit orbit-two"></span><span class="tile-icon">📦</span><span class="art-crystal">◎</span>
+        </div>
+        <div class="tile-content">
+          <div class="tile-meta"><span>迷宫竞速</span><span>07</span></div>
+          <h2>深空快递</h2>
+          <p>穿过星站迷宫收齐三件货物，在倒计时结束前抵达出口。</p>
+          <div class="tag-row"><span>迷宫探索</span><span>限时配送</span><span>路线规划</span></div>
+          <a class="play-link" href="mini-game.html?game=delivery">开始配送 <span>→</span></a>
+        </div>
+      </article>
+
+    </section>
+
+    <footer class="arcade-footer">
+      <span>独立小游戏 · 即开即玩</span>
+      <span>星海街机 <b>✦</b></span>
     </footer>
   </main>
-
-  <script src="game.js"></script>
 </body>
 </html>

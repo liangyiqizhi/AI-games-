@@ -58,6 +58,6 @@ if (game) {
   document.title = '选择小游戏 · 星海街机';
   document.getElementById('gameTitle').textContent = '请选择一款小游戏';
   document.getElementById('gameDescription').textContent = '从游戏大厅选择轨道防线、量子方块、星港经营者、虫洞棋局或深空快递。';
-  document.getElementById('gameArea').innerHTML = '<a class="game-button" href="arcade.html">返回游戏大厅</a>';
+  document.getElementById('gameArea').innerHTML = '<a class="game-button" href="index.html">返回游戏大厅</a>';
   document.getElementById('restartButton').hidden = true;
 }
