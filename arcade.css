@@ -1,0 +1,105 @@
+:root {
+  color-scheme: dark;
+  --bg: #090d21;
+  --panel: #111735;
+  --accent: #77e6ff;
+  --pink: #ff89bd;
+  --yellow: #ffd76a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: #f7f8ff;
+  font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(93, 95, 196, .2), transparent 28%),
+    radial-gradient(circle at 88% 78%, rgba(52, 173, 205, .14), transparent 24%),
+    var(--bg);
+}
+
+.arcade-shell { width: min(1060px, calc(100vw - 40px)); margin: 0 auto; }
+.arcade-header { height: 76px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(166, 185, 255, .1); }
+.arcade-brand { color: #f7f8ff; font-weight: 900; letter-spacing: 1px; text-decoration: none; }
+.arcade-brand span { margin-right: 8px; color: var(--accent); font-size: 23px; text-shadow: 0 0 18px var(--accent); }
+.header-note, .arcade-footer { color: #818daa; font-size: 12px; }
+.intro { padding: clamp(42px, 8vw, 82px) 0 38px; text-align: center; }
+.eyebrow { margin: 0 0 12px; color: var(--accent); font-size: 11px; letter-spacing: 5px; }
+.intro h1 { margin: 0; font-size: clamp(30px, 6vw, 50px); letter-spacing: 1px; }
+.intro > p:last-child { margin: 14px 0 0; color: #aab4d6; font-size: 14px; }
+
+.game-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.game-tile {
+  overflow: hidden;
+  border: 1px solid rgba(151, 173, 240, .16);
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgba(20, 28, 62, .96), rgba(11, 16, 40, .98));
+  box-shadow: 0 22px 65px rgba(0, 0, 0, .28);
+}
+.tile-art { position: relative; height: 205px; overflow: hidden; background: radial-gradient(circle at 50% 50%, rgba(65, 159, 210, .28), transparent 42%), #0b1230; }
+.survivor-tile .tile-art { background: radial-gradient(circle at 50% 55%, rgba(194, 75, 141, .25), transparent 38%), #130e2b; }
+.defense-tile .tile-art { background: radial-gradient(circle at 50% 50%, rgba(63, 180, 193, .22), transparent 40%), #0b182c; }
+.blocks-tile .tile-art { background: radial-gradient(circle at 50% 50%, rgba(164, 129, 239, .22), transparent 42%), #11102a; }
+.station-tile .tile-art { background: radial-gradient(circle at 50% 50%, rgba(243, 181, 91, .2), transparent 42%), #17142a; }
+.tactics-tile .tile-art { background: radial-gradient(circle at 50% 50%, rgba(102, 117, 219, .22), transparent 42%), #10132e; }
+.delivery-tile .tile-art { background: radial-gradient(circle at 50% 50%, rgba(87, 206, 166, .2), transparent 42%), #0d1b2b; }
+.tile-art::before, .tile-art::after { position: absolute; content: ""; width: 3px; height: 3px; border-radius: 50%; background: #d9efff; box-shadow: 90px 28px #d9efff, 230px 55px #aab4d6, 390px 22px #d9efff, 530px 105px #aab4d6, 700px 42px #d9efff, 150px 150px #aab4d6; opacity: .7; }
+.tile-art::before { top: 24px; left: 36px; }
+.tile-art::after { right: 40px; bottom: 20px; opacity: .45; }
+.tile-icon { position: absolute; z-index: 1; top: 64px; left: 50%; color: #effaff; font-size: 68px; transform: translateX(-50%); filter: drop-shadow(0 0 20px rgba(119, 230, 255, .75)); }
+.survivor-icon { top: 70px; color: #ffe3f1; font-size: 72px; text-shadow: 0 0 22px #ff5ba7; }
+.blocks-tile .tile-icon { font-size: 70px; filter: drop-shadow(0 0 18px rgba(190, 160, 255, .7)); }
+.station-tile .tile-icon { filter: drop-shadow(0 0 18px rgba(255, 202, 119, .65)); }
+.tactics-tile .tile-icon { color: #d3d5ff; font-size: 86px; text-shadow: 0 0 20px #8e92ff; }
+.delivery-tile .tile-icon { filter: drop-shadow(0 0 18px rgba(126, 241, 197, .65)); }
+.block-art { position: absolute; left: 50%; width: 18px; height: 18px; border-radius: 3px; background: #ad91ff; box-shadow: 0 0 15px rgba(173, 145, 255, .55); }
+.block-a { top: 54px; margin-left: -54px; box-shadow: 20px 0 #ad91ff, 0 20px #ad91ff, 20px 20px #ad91ff; }
+.block-b { top: 112px; margin-left: 32px; background: #77e6ff; box-shadow: 20px 0 #77e6ff, 20px 20px #77e6ff; }
+.orbit { position: absolute; top: 54px; left: 50%; width: 132px; height: 88px; border: 1px solid rgba(119, 230, 255, .35); border-radius: 50%; transform: translateX(-50%) rotate(-22deg); }
+.orbit-two { width: 180px; height: 118px; transform: translateX(-50%) rotate(35deg); border-color: rgba(165, 174, 255, .22); }
+.art-crystal, .art-spark { position: absolute; color: var(--accent); text-shadow: 0 0 18px var(--accent); }
+.art-crystal { top: 45px; left: calc(50% + 94px); font-size: 23px; }
+.art-spark { top: 44px; left: calc(50% + 82px); color: #ff9fca; font-size: 24px; }
+.moon { position: absolute; top: 54px; left: 50%; width: 98px; height: 98px; border: 1px solid rgba(255, 137, 189, .28); border-radius: 50%; box-shadow: 0 0 42px rgba(255, 83, 163, .16), inset -12px -4px 24px rgba(255, 81, 151, .2); transform: translateX(-50%); }
+.enemy { position: absolute; z-index: 1; color: #ff89bd; text-shadow: 0 0 14px #ff4d9d; }
+.enemy-one { top: 40px; left: calc(50% - 115px); font-size: 22px; }
+.enemy-two { right: calc(50% - 138px); bottom: 38px; font-size: 18px; }
+.tile-content { padding: 21px 24px 24px; }
+.tile-meta { display: flex; justify-content: space-between; color: #8591b6; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+.tile-meta span:first-child { color: var(--accent); }
+.survivor-tile .tile-meta span:first-child { color: #ff9fca; }
+.defense-tile .tile-meta span:first-child { color: #8df0dc; }
+.blocks-tile .tile-meta span:first-child { color: #c3aaff; }
+.station-tile .tile-meta span:first-child { color: #ffd27b; }
+.tactics-tile .tile-meta span:first-child { color: #aeb2ff; }
+.delivery-tile .tile-meta span:first-child { color: #8df0c9; }
+.tile-content h2 { margin: 13px 0 7px; font-size: 24px; }
+.tile-content p { min-height: 44px; margin: 0; color: #aab4d6; font-size: 13px; line-height: 1.7; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 7px; margin: 15px 0 20px; }
+.tag-row span { padding: 5px 9px; border: 1px solid rgba(166, 185, 255, .13); border-radius: 20px; color: #aab4d6; font-size: 10px; }
+.play-link { display: flex; justify-content: space-between; align-items: center; padding: 12px 15px; border: 1px solid rgba(119, 230, 255, .35); border-radius: 11px; color: #08101f; background: linear-gradient(120deg, var(--accent), #b1b8ff); font-size: 13px; font-weight: 900; text-decoration: none; transition: filter .15s, transform .15s; }
+.survivor-tile .play-link { border-color: rgba(255, 137, 189, .45); background: linear-gradient(120deg, #ff9fca, #c0a3ff); }
+.defense-tile .play-link { border-color: rgba(141, 240, 220, .45); background: linear-gradient(120deg, #8df0dc, #9cbcff); }
+.blocks-tile .play-link { border-color: rgba(195, 170, 255, .45); background: linear-gradient(120deg, #c3aaff, #9ac9ff); }
+.station-tile .play-link { border-color: rgba(255, 210, 123, .45); background: linear-gradient(120deg, #ffd27b, #ffad9a); }
+.tactics-tile .play-link { border-color: rgba(174, 178, 255, .45); background: linear-gradient(120deg, #aeb2ff, #d2a8ff); }
+.delivery-tile .play-link { border-color: rgba(141, 240, 201, .45); background: linear-gradient(120deg, #8df0c9, #a6d9ff); }
+.play-link:hover { filter: brightness(1.1); transform: translateY(-2px); }
+.play-link span { font-size: 20px; }
+.arcade-footer { display: flex; justify-content: space-between; padding: 28px 2px 32px; }
+.arcade-footer b { margin-left: 5px; color: var(--accent); }
+
+@media (max-width: 700px) {
+  .arcade-shell { width: min(520px, calc(100vw - 28px)); }
+  .arcade-header { height: 62px; }
+  .header-note { font-size: 10px; }
+  .intro { padding-bottom: 28px; }
+  .game-list { grid-template-columns: 1fr; gap: 16px; }
+  .tile-art { height: 170px; }
+  .tile-icon { top: 50px; }
+  .survivor-icon { top: 54px; }
+  .tile-content { padding: 18px; }
+  .tile-content p { min-height: 0; }
+}

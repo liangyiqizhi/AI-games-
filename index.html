@@ -1,0 +1,80 @@
+
+
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星际收集者</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">✦</span>
+        <span>星际收集者</span>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>得分</span><strong id="score">0</strong></div>
+        <div class="stat"><span>等级</span><strong id="level">1</strong></div>
+        <div class="stat"><span>生命</span><strong id="lives">3</strong></div>
+      </div>
+      <button id="soundButton" class="icon-button" aria-label="切换音效">🔊</button>
+    </header>
+
+    <section class="game-card">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="游戏画布"></canvas>
+
+      <div id="startScreen" class="overlay">
+        <div class="overlay-panel">
+          <div class="planet">🪐</div>
+          <p class="eyebrow">深空任务 01</p>
+          <h1>星际收集者</h1>
+          <p>躲开陨石，收集散落的星晶。</p>
+          <button id="startButton" class="primary-button">开始游戏</button>
+          <div class="controls">
+            <span><kbd>←</kbd><kbd>→</kbd> 移动</span>
+            <span><kbd>空格</kbd> 加速</span>
+            <span><kbd>J</kbd> 发射导弹</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="levelUpScreen" class="overlay hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="levelUpTitle">
+        <div class="overlay-panel upgrade-panel">
+          <div class="planet">✨</div>
+          <p class="eyebrow">飞船强化</p>
+          <h2 id="levelUpTitle">升至等级 <span id="levelUpLevel">2</span></h2>
+          <p>选择一项强化，继续你的深空任务。</p>
+          <div id="upgradeChoices" class="upgrade-choices"></div>
+        </div>
+      </div>
+
+      <div id="gameOverScreen" class="overlay hidden">
+        <div class="overlay-panel leaderboard-panel">
+          <div class="planet">🌟</div>
+          <p class="eyebrow">任务结束</p>
+          <h2 id="gameOverTitle">太空之旅结束</h2>
+          <p>本次得分：<strong id="finalScore">0</strong></p>
+          <div class="leaderboard">
+            <div class="leaderboard-title"><span>排名</span><span>得分</span><span>时间</span></div>
+            <ol id="leaderboardList"></ol>
+          </div>
+          <button id="restartButton" class="primary-button">再次挑战</button>
+          <button id="clearLeaderboardButton" class="text-button" type="button">清空排行榜</button>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span id="statusText">准备出发</span>
+      <span class="hint">收集星晶 · 避开陨石</span>
+      <a class="arcade-link" href="arcade.html">游戏大厅 ↗</a>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
