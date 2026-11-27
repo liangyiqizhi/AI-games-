@@ -39,7 +39,9 @@ function spawnPiece() {
   };
   if (collides(current.x, current.y, current.shape)) {
     active = false;
+    const summary = `消除 ${cleared} 行 · 等级 ${level}`;
     document.getElementById('gameMessage').textContent = `方块堆叠到顶！最终得分 ${score}。`;
+    window.recordMiniGameResult(score, summary);
   }
 }
 

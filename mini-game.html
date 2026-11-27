@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>星海街机 · 小游戏</title>
   <link rel="stylesheet" href="mini-game.css" />
+  <link rel="stylesheet" href="leaderboard.css" />
 </head>
 <body>
   <main class="mini-shell">
@@ -21,10 +22,19 @@
       <div id="gameStats" class="game-stats" aria-live="polite"></div>
       <div id="gameArea" class="game-area"></div>
       <div class="game-message" id="gameMessage" role="status" aria-live="polite"></div>
+      <section id="miniResult" class="mini-result" hidden aria-labelledby="miniResultTitle">
+        <h2 id="miniResultTitle">本次结算</h2>
+        <p id="miniResultSummary"></p>
+        <div class="arcade-leaderboard">
+          <h3>排行榜 · 本地前五</h3>
+          <ol id="miniLeaderboardList" class="arcade-record-list"></ol>
+        </div>
+      </section>
       <button id="restartButton" class="restart-button" type="button">重新开始</button>
     </section>
     <footer><span id="controlsHint">根据游戏提示操作</span><a href="index.html">返回游戏大厅 ↗</a></footer>
   </main>
+  <script src="arcade-leaderboard.js"></script>
   <script src="mini-game-shell.js"></script>
 </body>
 </html>

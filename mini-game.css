@@ -35,6 +35,10 @@ body {
 .game-area { display: grid; place-items: center; min-height: 250px; }
 .game-canvas { display: block; max-width: 100%; height: auto; border: 1px solid rgba(151, 173, 240, .13); border-radius: 10px; background: #090d27; touch-action: none; }
 .game-message { min-height: 25px; padding: 8px; color: #aab4d6; text-align: center; font-size: 12px; }
+.mini-result { width: min(460px, 100%); margin: 8px auto 0; padding: 10px 12px; border-top: 1px solid rgba(166, 185, 255, .12); text-align: center; }
+.mini-result[hidden] { display: none; }
+.mini-result h2 { margin: 0; color: #e7eaff; font-size: 16px; }
+.mini-result > p { margin: 4px 0; color: #aab4d6; font-size: 12px; }
 .restart-button, .game-button { padding: 10px 15px; border: 1px solid rgba(119, 230, 255, .35); border-radius: 10px; color: #091020; background: linear-gradient(120deg, #77e6ff, #b1b8ff); font-family: inherit; font-weight: 800; cursor: pointer; }
 .restart-button { display: block; min-width: 130px; margin: 4px auto 0; }
 .game-button:hover, .restart-button:hover { filter: brightness(1.09); transform: translateY(-1px); }

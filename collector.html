@@ -8,6 +8,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>星际收集者</title>
   <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="leaderboard.css" />
 </head>
 <body>
   <main class="game-shell">
@@ -58,9 +59,9 @@
           <p class="eyebrow">任务结束</p>
           <h2 id="gameOverTitle">太空之旅结束</h2>
           <p>本次得分：<strong id="finalScore">0</strong></p>
-          <div class="leaderboard">
-            <div class="leaderboard-title"><span>排名</span><span>得分</span><span>时间</span></div>
-            <ol id="leaderboardList"></ol>
+          <div class="arcade-leaderboard">
+            <h3>排行榜 · 本地前五</h3>
+            <ol id="leaderboardList" class="arcade-record-list"></ol>
           </div>
           <button id="restartButton" class="primary-button">再次挑战</button>
           <button id="clearLeaderboardButton" class="text-button" type="button">清空排行榜</button>
@@ -75,6 +76,7 @@
     </footer>
   </main>
 
+  <script src="arcade-leaderboard.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

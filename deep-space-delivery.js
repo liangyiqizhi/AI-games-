@@ -47,6 +47,21 @@ function updateStats() {
   ].map(([label, value]) => `<div class="game-stat">${label}<strong>${value}</strong></div>`).join('');
 }
 
+function finishDelivery(delivered) {
+  if (finished) return;
+  finished = true;
+  const elapsedSeconds = Math.ceil(elapsed);
+  const remainingSeconds = Math.max(0, 90 - elapsedSeconds);
+  const score = delivered ? 1000 + remainingSeconds : 0;
+  const summary = delivered
+    ? `配送成功 · 用时 ${elapsedSeconds} 秒 · 剩余 ${remainingSeconds} 秒`
+    : `配送超时 · 尚缺 ${packages.length} 件货物`;
+  document.getElementById('gameMessage').textContent = delivered
+    ? `配送成功！用了 ${elapsedSeconds} 秒。`
+    : '配送时间耗尽！重新开始再试一次。';
+  window.recordMiniGameResult(score, summary);
+}
+
 function move(dx, dy) {
   if (finished) return;
   const x = player.x + dx;
@@ -62,8 +77,7 @@ function move(dx, dy) {
   }
   if (exit.x === x && exit.y === y) {
     if (packages.length === 0) {
-      finished = true;
-      document.getElementById('gameMessage').textContent = `配送成功！用了 ${Math.ceil(elapsed)} 秒。`;
+      finishDelivery(true);
     } else {
       document.getElementById('gameMessage').textContent = `出口已定位，还差 ${packages.length} 件货物。`;
     }
@@ -88,8 +102,7 @@ function loop(timestamp) {
   if (!finished) {
     elapsed += dt;
     if (elapsed >= 90) {
-      finished = true;
-      document.getElementById('gameMessage').textContent = '配送时间耗尽！重新开始再试一次。';
+      finishDelivery(false);
     }
     updateStats();
   }

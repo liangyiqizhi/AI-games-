@@ -40,8 +40,12 @@ function startWave() {
 }
 
 function finishGame() {
+  if (!active) return;
   active = false;
-  setMessage(`防线失守！你守到了第 ${wave} 波，共击破 ${kills} 个敌人。`);
+  const score = kills * 100 + wave * 10 + Math.max(0, baseHealth);
+  const summary = `守到第 ${wave} 波 · 击破 ${kills}`;
+  setMessage(`防线失守！${summary}`);
+  window.recordMiniGameResult(score, summary);
 }
 
 function resetGame() {
@@ -100,6 +104,7 @@ function update(dt) {
   enemies = enemies.filter(enemy => !enemy.leaked);
 
   for (const tower of towers) {
+    if (!tower) continue;
     tower.cooldown -= dt;
     if (tower.cooldown > 0) continue;
     let target = null;

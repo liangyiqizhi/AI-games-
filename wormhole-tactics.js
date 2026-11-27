@@ -43,8 +43,17 @@ function report(text) {
 }
 
 function finish(won) {
+  if (finished) return;
   finished = true;
+  const defeated = 4 - enemies.length;
+  const score = won
+    ? 1000 + player.hp * 100
+    : Math.max(0, defeated) * 100 + Math.max(0, player.hp) * 10;
+  const summary = won
+    ? `战斗胜利 · 剩余生命 ${player.hp}`
+    : `任务失败 · 击败 ${defeated}/4`;
   report(won ? '战场肃清，虫洞航线安全了！' : '小队失去战斗能力，任务失败。');
+  window.recordMiniGameResult(score, summary);
   render();
 }
 

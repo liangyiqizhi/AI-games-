@@ -38,11 +38,23 @@ function status(text) {
   document.getElementById('gameMessage').textContent = text;
 }
 
+function finishStation(summary) {
+  const cycles = Math.min(8, Math.max(0, station.day - 1));
+  const score = cycles * 100 +
+    Math.max(0, station.credits) +
+    Math.max(0, station.power) * 20 +
+    Math.max(0, station.oxygen) * 20 +
+    Math.max(0, station.hull) * 30;
+  window.recordMiniGameResult(score, summary);
+}
+
 function checkStation() {
   if (station.oxygen <= 0 || station.power <= 0 || station.hull <= 0) {
     station.ended = true;
+    const summary = `运营 ${Math.max(0, station.day - 1)} 个周期 · 船体 ${Math.max(0, station.hull)}/10`;
     status('关键系统停摆，空间站无法继续运营。点击“重新开始”再试一次。');
     render();
+    finishStation(summary);
     return false;
   }
   return true;
@@ -81,8 +93,10 @@ function advanceDay() {
   if (!checkStation()) return;
   if (station.day > 8) {
     station.ended = true;
+    const summary = `完成 8 个航班 · 资金 ${station.credits} · 船体 ${station.hull}/10`;
     status(`空间站成功接待全部航班！剩余资金 ${station.credits}。`);
     render();
+    finishStation(summary);
     return;
   }
   status(`${eventText} 下一班航船即将抵达。`);

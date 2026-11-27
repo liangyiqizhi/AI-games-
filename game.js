@@ -52,8 +52,6 @@ const stars = Array.from({ length: 110 }, () => ({
   speed: Math.random() * 18 + 8
 }));
 
-const leaderboardKey = 'starlightCollectorLeaderboard';
-
 const upgrades = [
   { id: 'ion-engine', name: '离子超载', description: '飞船移动速度提升 12%。' },
   { id: 'rapid-fire', name: '急速装填', description: '导弹发射间隔缩短 18%。' },
@@ -453,47 +451,32 @@ function startGame() {
 function endGame() {
   running = false;
   finalScoreEl.textContent = score;
-  recordScore(score);
   gameOverScreen.classList.remove('hidden');
   statusEl.textContent = '任务结束';
+  recordScore(score);
   draw();
 }
 
-function loadLeaderboard() {
-  try {
-    const records = JSON.parse(localStorage.getItem(leaderboardKey));
-    return Array.isArray(records) ? records : [];
-  } catch (_) {
-    return [];
-  }
-}
-
-function saveLeaderboard(records) {
-  localStorage.setItem(leaderboardKey, JSON.stringify(records.slice(0, 5)));
-}
-
-function renderLeaderboard() {
-  const records = loadLeaderboard();
-  leaderboardList.innerHTML = '';
-  if (records.length === 0) {
-    leaderboardList.innerHTML = '<li class="empty-record"><span>暂无记录</span></li>';
+function renderLeaderboard(records) {
+  if (records) {
+    ArcadeLeaderboard.render(leaderboardList, records);
     return;
   }
-  records.forEach((record, index) => {
-    const item = document.createElement('li');
-    item.innerHTML = `<span class="rank">${index + 1}</span><strong>${record.score}</strong><time>${record.date}</time>`;
-    leaderboardList.appendChild(item);
-  });
+  try {
+    ArcadeLeaderboard.render(leaderboardList, ArcadeLeaderboard.get('collector'));
+  } catch (error) {
+    leaderboardList.replaceChildren();
+    statusEl.textContent = `排行榜读取失败：${error.message}`;
+  }
 }
 
-function recordScore(score) {
-  const now = new Date();
-  const date = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const records = loadLeaderboard();
-  records.push({ score, date });
-  records.sort((a, b) => b.score - a.score);
-  saveLeaderboard(records);
-  renderLeaderboard();
+function recordScore(finalScore) {
+  try {
+    const records = ArcadeLeaderboard.record('collector', finalScore, `飞船等级 ${level}`);
+    renderLeaderboard(records);
+  } catch (error) {
+    statusEl.textContent = `排行榜保存失败：${error.message}`;
+  }
 }
 
 document.getElementById('startButton').addEventListener('click', startGame);
@@ -503,11 +486,13 @@ soundButton.addEventListener('click', () => {
   soundButton.textContent = muted ? '🔇' : '🔊';
 });
 clearLeaderboardButton.addEventListener('click', () => {
-  localStorage.removeItem(leaderboardKey);
-  renderLeaderboard();
+  try {
+    ArcadeLeaderboard.clear('collector');
+    renderLeaderboard();
+  } catch (error) {
+    statusEl.textContent = `排行榜清理失败：${error.message}`;
+  }
 });
-
-renderLeaderboard();
 
 window.addEventListener('keydown', event => {
   const key = event.key === ' ' ? ' ' : (event.key.length === 1 ? event.key.toLowerCase() : event.key);

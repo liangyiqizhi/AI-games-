@@ -34,9 +34,34 @@ body {
 canvas { display: block; width: 100%; height: auto; }
 .xp-track { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; height: 5px; background: rgba(11, 9, 28, .8); }
 .xp-track div { width: 0; height: 100%; background: linear-gradient(90deg, #bf8bff, #ff9fca); box-shadow: 0 0 12px #d88fff; transition: width .18s; }
+.boss-hud { position: absolute; z-index: 2; right: 13%; bottom: 38px; left: 13%; padding: 4px 8px 5px; border: 1px solid rgba(255, 139, 165, .34); border-radius: 8px; background: rgba(15, 8, 28, .66); box-shadow: 0 0 12px rgba(255, 71, 120, .1); pointer-events: none; transition: opacity .2s; }
+.boss-hud.hidden { visibility: hidden; }
+.boss-hud-heading { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 2px; color: #ffe4ed; font-size: 10px; line-height: 1.2; text-shadow: 0 1px 4px #3a071b; }
+.boss-hud-heading span { color: #f5bbcf; font-size: 9px; }
+.boss-hp-track { height: 7px; overflow: hidden; border: 1px solid rgba(255, 194, 212, .4); border-radius: 6px; background: rgba(40, 16, 31, .75); }
+.boss-hp-track div { width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff416f, #ff9d8b); box-shadow: 0 0 6px rgba(255, 65, 111, .55); transition: width .12s linear; }
 .overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(8, 7, 24, .78); backdrop-filter: blur(6px); transition: opacity .2s; }
+.start-overlay, .modal-overlay { position: fixed; z-index: 10; overflow-y: auto; }
+.modal-overlay { z-index: 9; }
 .hidden { opacity: 0; pointer-events: none; }
 .overlay-panel { width: min(680px, 100%); text-align: center; }
+.character-select-panel { width: min(900px, 100%); padding: 18px 0; }
+.character-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 8px; }
+.character-choice { min-height: 132px; padding: 14px 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 9px; border: 1px solid rgba(196, 183, 255, .2); border-radius: 14px; color: #f8f6ff; background: linear-gradient(145deg, rgba(38, 31, 68, .95), rgba(20, 17, 43, .96)); cursor: pointer; transition: transform .15s, border-color .15s, background .15s; }
+.character-choice:hover, .character-choice:focus-visible { transform: translateY(-2px); border-color: var(--accent); outline: none; }
+.character-choice.selected { border-color: var(--accent); background: linear-gradient(145deg, rgba(49, 64, 97, .98), rgba(35, 29, 68, .98)); box-shadow: 0 0 20px rgba(134, 239, 255, .1); }
+.character-choice strong { color: #ffe4a8; font-size: 15px; }
+.character-choice > span:last-child { color: #c1bbd9; font-size: 11px; line-height: 1.5; }
+.character-icon { color: var(--accent); font-size: 27px; text-shadow: 0 0 16px currentColor; }
+.character-choice:nth-child(2) .character-icon { color: #ffafd2; }
+.character-choice:nth-child(3) .character-icon { color: #b7a4ff; }
+.character-choice:nth-child(4) .character-icon { color: #9defff; }
+.character-choice:nth-child(5) .character-icon { color: #ffe28c; }
+.character-choice:nth-child(6) .character-icon { color: #9af0c1; }
+.loadout-bar { position: absolute; z-index: 1; right: 12px; bottom: 10px; left: 12px; display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; pointer-events: none; }
+.loadout-chip { padding: 5px 9px; border: 1px solid rgba(196, 183, 255, .24); border-radius: 18px; color: #e8e3f7; background: rgba(14, 11, 36, .76); font-size: 10px; backdrop-filter: blur(4px); }
+.loadout-chip.weapon-chip { border-color: rgba(134, 239, 255, .35); color: #a9f3ff; }
+.loadout-chip.talent-chip { border-color: rgba(255, 159, 202, .32); color: #ffb8d7; }
 .hero-mark { color: #ffc5e2; font-size: 64px; line-height: 1; text-shadow: 0 0 28px rgba(255, 103, 182, .8); }
 .small-mark { font-size: 42px; }
 .eyebrow { margin: 10px 0 5px; color: var(--accent); font-size: 11px; letter-spacing: 4px; }
@@ -53,6 +78,8 @@ kbd { display: inline-grid; min-width: 22px; height: 22px; place-items: center; 
 .upgrade-choice:hover, .upgrade-choice:focus-visible { transform: translateY(-3px); border-color: var(--accent); outline: none; box-shadow: 0 8px 24px rgba(255, 117, 184, .17); }
 .upgrade-choice strong { color: #ffafd2; font-size: 14px; }
 .upgrade-choice span { color: #c1bbd9; font-size: 11px; line-height: 1.55; }
+.upgrade-choice small { color: #9defff; font-size: 9px; letter-spacing: 1px; }
+.upgrade-choice.talent-upgrade small { color: #ffb8d7; }
 .back-link { display: block; width: fit-content; margin: 15px auto 0; color: #b7afd4; font-size: 12px; text-decoration: none; }
 .back-link:hover, .arcade-link:hover { color: #fff; }
 footer { height: 48px; display: flex; align-items: center; justify-content: space-between; color: #8882a7; font-size: 11px; }
@@ -71,8 +98,25 @@ footer { height: 48px; display: flex; align-items: center; justify-content: spac
   footer { height: 38px; }
   .hint { display: none; }
   .controls { flex-direction: column; gap: 8px; }
+  .character-select-panel { padding: 14px 0; }
+  .start-overlay, .modal-overlay { place-items: start center; }
+  .character-select-panel { margin: auto 0; }
+  .character-select-panel .hero-mark { font-size: 44px; }
+  .character-select-panel .eyebrow { margin-top: 6px; font-size: 9px; }
+  .character-select-panel h1 { font-size: 28px; }
+  .character-select-panel > p { margin: 7px auto; font-size: 12px; }
+  .character-choices { grid-template-columns: 1fr; gap: 7px; margin: 10px 0 6px; }
+  .character-choice { min-height: 72px; padding: 8px 10px; display: grid; grid-template-columns: 34px 1fr; justify-items: start; gap: 2px 8px; text-align: left; }
+  .character-icon { grid-row: span 2; font-size: 23px; align-self: center; }
+  .character-choice strong { font-size: 13px; }
+  .character-choice > span:last-child { font-size: 10px; }
+  .character-select-panel .controls { display: none; }
+  .character-select-panel .primary-button { margin-top: 7px; padding: 11px 20px; }
   .upgrade-choices { gap: 6px; }
   .upgrade-choice { min-height: 106px; padding: 9px 6px; gap: 7px; }
   .upgrade-choice strong { font-size: 12px; }
   .upgrade-choice span { font-size: 10px; }
+  .loadout-bar { right: 5px; bottom: 5px; left: 5px; gap: 4px; }
+  .loadout-chip { padding: 4px 6px; font-size: 9px; }
+  .boss-hud { right: 10%; bottom: 34px; left: 10%; padding: 4px 7px 5px; }
 }

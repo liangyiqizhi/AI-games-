@@ -33,6 +33,10 @@ const miniGames = {
 
 const gameId = new URLSearchParams(window.location.search).get('game');
 const game = Object.prototype.hasOwnProperty.call(miniGames, gameId) ? miniGames[gameId] : null;
+const miniResult = document.getElementById('miniResult');
+const miniResultSummary = document.getElementById('miniResultSummary');
+const miniLeaderboardList = document.getElementById('miniLeaderboardList');
+let resultRecorded = false;
 
 window.addEventListener('error', event => {
   const message = event.message || '未知错误';
@@ -46,8 +50,23 @@ if (game) {
   document.getElementById('gameDescription').textContent = game.description;
   document.getElementById('controlsHint').textContent = game.controls;
   document.getElementById('restartButton').addEventListener('click', () => {
+    resultRecorded = false;
+    miniResult.hidden = true;
     if (typeof window.restartMiniGame === 'function') window.restartMiniGame();
   });
+  window.recordMiniGameResult = (score, summary) => {
+    if (resultRecorded) return;
+    resultRecorded = true;
+    miniResultSummary.textContent = summary;
+    miniResult.hidden = false;
+    try {
+      const records = ArcadeLeaderboard.record(gameId, score, summary);
+      ArcadeLeaderboard.render(miniLeaderboardList, records);
+    } catch (error) {
+      miniLeaderboardList.replaceChildren();
+      document.getElementById('gameMessage').textContent = `排行榜保存失败：${error.message}`;
+    }
+  };
   const script = document.createElement('script');
   script.src = game.script;
   script.onerror = () => {
