@@ -24,6 +24,9 @@ const finalScoreEl = document.getElementById('finalScore');
 const finalKillsEl = document.getElementById('finalKills');
 const finalTimeEl = document.getElementById('finalTime');
 const leaderboardList = document.getElementById('leaderboardList');
+const miniMapCanvas = document.getElementById('miniMapCanvas');
+const miniMapCtx = miniMapCanvas.getContext('2d');
+const difficultySelect = document.getElementById('difficultySelect');
 
 const W = canvas.width;
 const H = canvas.height;
@@ -62,7 +65,6 @@ const mapLandmarks = [
 
 let running = false;
 let choosingUpgrade = false;
-let lastTime = 0;
 let elapsed = 0;
 let kills = 0;
 let level = 1;
@@ -73,15 +75,26 @@ let spawnTimer = 0;
 let orbitAngle = 0;
 let pickupRadius = 38;
 let enemies = [];
+const enemyPool = Array.from({ length: 96 }, () => ({}));
 let projectiles = [];
+const projectilePool = Array.from({ length: 160 }, () => ({}));
 let hostileProjectiles = [];
+const hostileProjectilePool = Array.from({ length: 72 }, () => ({}));
 let orbs = [];
+const orbPool = Array.from({ length: 160 }, () => ({}));
 let particles = [];
+const particlePool = Array.from({ length: 640 }, () => ({}));
 let thornZones = [];
 let lightningArcs = [];
 let shockwaves = [];
 let nextBossAt = 45;
 let bossSequence = 0;
+let nextEliteKills = 30;
+let selectedDifficulty = 'normal';
+let evolvedWeapons = {};
+let damageTaken = 0;
+let damageByWeapon = {};
+let killCounts = {};
 let pointerTarget = null;
 let pointerActive = false;
 
@@ -91,8 +104,10 @@ const characters = {
     shortName: '炽星',
     weapon: 'lance',
     signatureTalent: 'astralEcho',
-    description: '星辉长矛 · 起始法术伤害 +1',
+    description: '星辉长矛 · 起始法术伤害 +1 · 暴击率 +10%',
     damageBonus: 1,
+    critChance: .1,
+    guardChance: 0,
     speedBonus: 0,
     maxHpBonus: 0
   },
@@ -101,9 +116,12 @@ const characters = {
     shortName: '环刃',
     weapon: 'blades',
     signatureTalent: 'bladeTempo',
-    description: '轨道环刃 · 移动速度 +35',
+    description: '轨道环刃 · 移动速度 +35 · 环刃轨道更快',
     damageBonus: 0,
+    critChance: .03,
+    guardChance: 0,
     speedBonus: 35,
+    orbitSpeedBonus: .35,
     maxHpBonus: 0
   },
   medic: {
@@ -111,8 +129,10 @@ const characters = {
     shortName: '医师',
     weapon: 'nova',
     signatureTalent: 'novaMastery',
-    description: '新星脉冲 · 最大生命 +1',
+    description: '新星脉冲 · 最大生命 +1 · 折光护盾 8%',
     damageBonus: 0,
+    critChance: 0,
+    guardChance: .08,
     speedBonus: 0,
     maxHpBonus: 1
   },
@@ -123,6 +143,8 @@ const characters = {
     signatureTalent: 'frostMastery',
     description: '寒晶飞刃 · 冰霜减速时间延长',
     damageBonus: 0,
+    critChance: 0,
+    guardChance: .02,
     speedBonus: 0,
     maxHpBonus: 0,
     frostDurationBonus: .8
@@ -134,6 +156,8 @@ const characters = {
     signatureTalent: 'stormChain',
     description: '跃迁闪电 · 闪电额外弹跳一次',
     damageBonus: 0,
+    critChance: .04,
+    guardChance: 0,
     speedBonus: 0,
     maxHpBonus: 0,
     chainBonus: 1
@@ -145,6 +169,8 @@ const characters = {
     signatureTalent: 'rootEcho',
     description: '荆棘秘种 · 荆棘区域持续更久',
     damageBonus: 0,
+    critChance: 0,
+    guardChance: .03,
     speedBonus: 0,
     maxHpBonus: 0,
     zoneDurationBonus: .7
@@ -165,7 +191,12 @@ const talentDefinitions = [
   { id: 'vitality', name: '星裔血脉', description: '最大生命 +1，并恢复 1 点生命。', maxLevel: 5 },
   { id: 'magnet', name: '引力感知', description: '星尘吸取范围扩大 18。', maxLevel: 5 },
   { id: 'stardust', name: '星尘亲和', description: '每颗星尘额外提供 1 点经验。', maxLevel: 5 },
-  { id: 'focus', name: '法术专注', description: '所有武器伤害提升 12%。', maxLevel: 5 }
+  { id: 'focus', name: '法术专注', description: '所有武器伤害提升 12%。', maxLevel: 5 },
+  { id: 'precision', name: '星轨校准', description: '暴击率提升 5%。', maxLevel: 5 },
+  { id: 'quickening', name: '急速咏唱', description: '武器冷却速度提升 6%。', maxLevel: 5 },
+  { id: 'guardian', name: '折光护盾', description: '受到伤害时有 8% 几率抵消。', maxLevel: 5 },
+  { id: 'siphon', name: '生命虹吸', description: '每击败 8 个敌人恢复 1 点生命。', maxLevel: 5 },
+  { id: 'area', name: '星域扩张', description: '区域武器范围扩大 10%。', maxLevel: 5 }
 ];
 
 const signatureTalents = {
@@ -176,6 +207,21 @@ const signatureTalents = {
   stormChain: { name: '雷链回响', description: '跃迁闪电额外弹跳一个目标。', maxLevel: 5 },
   rootEcho: { name: '根须回响', description: '荆棘区域持续时间延长 0.45 秒。', maxLevel: 5 }
 };
+
+const evolutionDefinitions = {
+  lance: { name: '星核贯穿', talent: 'astralEcho', description: '星辉长矛获得额外穿透与伤害。' },
+  blades: { name: '星环风暴', talent: 'bladeTempo', description: '额外环刃加入轨道，切割频率大幅提升。' },
+  nova: { name: '超新星', talent: 'novaMastery', description: '新星爆发范围与伤害大幅提升。' },
+  frost: { name: '极地穿刺', talent: 'frostMastery', description: '寒晶飞刃更密集，减速效果显著延长。' },
+  lightning: { name: '雷暴法则', talent: 'stormChain', description: '闪电可继续跃迁至更多目标。' },
+  seed: { name: '世界树领域', talent: 'rootEcho', description: '荆棘区域扩大并持续更久。' }
+};
+
+const fallbackUpgrades = [
+  { type: 'talent', id: 'overcharge', name: '星火回响', description: '所有武器伤害额外提升 2%。' },
+  { type: 'talent', id: 'repair', name: '纳米修复', description: '立即恢复 1 点生命。' },
+  { type: 'talent', id: 'agility', name: '跃迁步法', description: '移动速度提高 2%（上限 500）。' }
+];
 
 const bossDefinitions = [
   { id: 'colossus', name: '蚀月巨像', skill: '地脉震击', color: '#ff647f' },
@@ -196,17 +242,23 @@ function updateCamera() {
 
 function resetGame() {
   character = characters[selectedCharacterId];
+  selectedDifficulty = difficultySelect.value;
   elapsed = 0;
   kills = 0;
+  damageTaken = 0;
+  damageByWeapon = {};
+  killCounts = {};
   level = 1;
   xp = 0;
   xpNeeded = 9;
   pendingLevelUps = 0;
   spawnTimer = .7;
-  nextBossAt = 45;
+  nextBossAt = 45 + Math.random() * 20 - 10;
   bossSequence = 0;
+  nextEliteKills = 30;
   orbitAngle = 0;
   pickupRadius = 38;
+  evolvedWeapons = {};
   weaponLevels = { [character.weapon]: 1 };
   weaponCooldowns = { lance: .2, blades: .2, nova: .2, frost: .2, lightning: .2, seed: .2 };
   talentRanks = {};
@@ -218,6 +270,11 @@ function resetGame() {
   player.hp = player.maxHp;
   player.invulnerable = 0;
   updateCamera();
+  enemies.forEach(enemy => recycleObject(enemyPool, enemy, 420));
+  projectiles.forEach(projectile => recycleObject(projectilePool, projectile));
+  hostileProjectiles.forEach(projectile => recycleObject(hostileProjectilePool, projectile));
+  orbs.forEach(orb => recycleObject(orbPool, orb));
+  particles.forEach(particle => recycleObject(particlePool, particle));
   enemies = [];
   projectiles = [];
   hostileProjectiles = [];
@@ -227,6 +284,8 @@ function resetGame() {
   lightningArcs = [];
   shockwaves = [];
   pointerTarget = null;
+  pointerActive = false;
+  Object.keys(keys).forEach(key => { keys[key] = false; });
   choosingUpgrade = false;
   levelUpScreen.classList.add('hidden');
   levelUpScreen.setAttribute('aria-hidden', 'true');
@@ -274,6 +333,9 @@ function updateLoadout() {
   const chips = Object.entries(weaponLevels)
     .filter(([, weaponLevel]) => weaponLevel > 0)
     .map(([id, weaponLevel]) => `<span class="loadout-chip weapon-chip">${weaponDefinitions[id].icon} ${weaponDefinitions[id].name} Lv.${weaponLevel}</span>`);
+  Object.entries(evolvedWeapons).filter(([, evolved]) => evolved).forEach(([id]) => {
+    chips.push(`<span class="loadout-chip evolution-chip">✦ ${evolutionDefinitions[id].name}</span>`);
+  });
   const talentCount = Object.values(talentRanks).reduce((sum, rank) => sum + rank, 0);
   if (talentCount > 0) {
     chips.push(`<span class="loadout-chip talent-chip">天赋 ${talentCount} 阶</span>`);
@@ -283,6 +345,16 @@ function updateLoadout() {
     loadoutBar.dataset.signature = signature;
     loadoutBar.innerHTML = chips.join('');
   }
+}
+
+function pooledObject(pool, properties) {
+  const object = pool.pop() || {};
+  for (const key of Object.keys(object)) delete object[key];
+  return Object.assign(object, properties);
+}
+
+function recycleObject(pool, object, maxPoolSize = 1200) {
+  if (pool.length < maxPoolSize) pool.push(object);
 }
 
 function addExperience(amount) {
@@ -349,7 +421,19 @@ function availableUpgrades() {
       description: signature.description
     });
   }
-  return { weapons, talents };
+  const evolutions = Object.entries(evolutionDefinitions)
+    .filter(([id, definition]) =>
+      (weaponLevels[id] || 0) >= 5 &&
+      (talentRanks[definition.talent] || 0) >= 3 &&
+      !evolvedWeapons[id]
+    )
+    .map(([id, definition]) => ({
+      type: 'evolution',
+      id,
+      name: `进化：${definition.name}`,
+      description: definition.description
+    }));
+  return { weapons, talents, evolutions };
 }
 
 function shuffled(items) {
@@ -366,25 +450,26 @@ function showLevelUp() {
   levelUpLevelEl.textContent = level;
   upgradeChoicesEl.innerHTML = '';
   const available = availableUpgrades();
-  const weapons = shuffled(available.weapons);
-  const talents = shuffled(available.talents);
   const choices = [];
-  const signature = talents.find(talent => talent.id === character.signatureTalent);
-  const otherTalents = talents.filter(talent => talent.id !== character.signatureTalent);
-  if (weapons.length && signature) {
-    choices.push(weapons.shift(), signature);
-  } else if (weapons.length && otherTalents.length) {
-    choices.push(weapons.shift(), otherTalents.shift());
+  const allOptions = available.weapons.concat(available.talents, available.evolutions);
+  if (available.evolutions.length) choices.push(shuffled(available.evolutions)[0]);
+  const weapon = shuffled(available.weapons)[0];
+  if (weapon && choices.length < 3) choices.push(weapon);
+  const signature = allOptions.find(item => item.id === character.signatureTalent);
+  if (signature && !choices.includes(signature) && choices.length < 3) choices.push(signature);
+  const remaining = shuffled(allOptions.filter(item => !choices.includes(item)));
+  if (remaining.length + choices.length < 3) {
+    remaining.push(...shuffled(fallbackUpgrades));
   }
-  choices.push(...shuffled(weapons.concat(otherTalents)).slice(0, 3 - choices.length));
+  choices.push(...remaining.slice(0, 3 - choices.length));
   shuffled(choices).forEach(upgrade => {
     const button = document.createElement('button');
-    button.className = `upgrade-choice ${upgrade.type === 'talent' ? 'talent-upgrade' : 'weapon-upgrade'}`;
+    button.className = `upgrade-choice ${upgrade.type === 'talent' ? 'talent-upgrade' : upgrade.type === 'evolution' ? 'evolution-upgrade' : 'weapon-upgrade'}`;
     button.type = 'button';
     button.dataset.upgradeType = upgrade.type;
     button.dataset.upgradeId = upgrade.id;
     const category = document.createElement('small');
-    category.textContent = upgrade.type === 'weapon' ? '武器强化' : '角色天赋';
+    category.textContent = upgrade.type === 'evolution' ? '武器进化' : upgrade.type === 'weapon' ? '武器强化' : '角色天赋';
     const name = document.createElement('strong');
     name.textContent = upgrade.name;
     const description = document.createElement('span');
@@ -400,7 +485,10 @@ function showLevelUp() {
 }
 
 function selectUpgrade(upgrade) {
-  if (upgrade.type === 'weapon') {
+  if (upgrade.type === 'evolution') {
+    evolvedWeapons[upgrade.id] = true;
+    ArcadeCommon.Fx.playTone(820, .2, 'triangle');
+  } else if (upgrade.type === 'weapon') {
     weaponLevels[upgrade.id] = (weaponLevels[upgrade.id] || 0) + 1;
     weaponCooldowns[upgrade.id] = 0;
   } else {
@@ -415,6 +503,12 @@ function selectUpgrade(upgrade) {
         break;
       case 'magnet':
         pickupRadius = Math.min(150, pickupRadius + 18);
+        break;
+      case 'repair':
+        player.hp = Math.min(player.maxHp, player.hp + 1);
+        break;
+      case 'agility':
+        player.speed = Math.min(500, player.speed * 1.02);
         break;
     }
   }
@@ -435,7 +529,7 @@ function burst(x, y, color, count = 8) {
   for (let i = 0; i < count; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = Math.random() * 115 + 25;
-    particles.push({
+    particles.push(pooledObject(particlePool, {
       x,
       y,
       vx: Math.cos(angle) * speed,
@@ -443,7 +537,7 @@ function burst(x, y, color, count = 8) {
       life: .65 + Math.random() * .3,
       color,
       r: Math.random() * 2.5 + 1
-    });
+    }));
   }
 }
 
@@ -451,13 +545,29 @@ function defeatEnemy(enemy) {
   const index = enemies.indexOf(enemy);
   if (index < 0) return;
   enemies.splice(index, 1);
+  recycleObject(enemyPool, enemy, 420);
   kills++;
+  killCounts[enemy.kind] = (killCounts[enemy.kind] || 0) + 1;
   const reward = enemy.isBoss ? 12 : enemy.isElite ? 3 : 1;
-  orbs.push({ x: enemy.x, y: enemy.y, r: enemy.isBoss ? 9 : 6, value: reward + (talentRanks.stardust || 0), phase: Math.random() * 6.28 });
+  const difficultyXpScale = selectedDifficulty === 'nightmare' ? .8 : 1;
+  orbs.push(pooledObject(orbPool, {
+    x: enemy.x,
+    y: enemy.y,
+    r: enemy.isBoss ? 9 : 6,
+    value: Math.max(1, Math.floor((reward + (talentRanks.stardust || 0)) * difficultyXpScale)),
+    phase: Math.random() * 6.28
+  }));
   burst(enemy.x, enemy.y, enemy.color || '#ff75b5', enemy.isBoss ? 28 : 10);
+  const siphonRank = talentRanks.siphon || 0;
+  if (siphonRank && kills % Math.max(3, 8 - siphonRank) === 0 && player.hp < player.maxHp) {
+    player.hp++;
+    updateHud();
+  }
   if (enemy.isBoss) {
+    hostileProjectiles.forEach(projectile => recycleObject(hostileProjectilePool, projectile));
     hostileProjectiles = [];
     statusEl.textContent = `${enemy.name}已被击破 · 获得大量星尘`;
+    ArcadeCommon.Fx.playTone(160, .24, 'triangle');
   }
 }
 
@@ -470,9 +580,9 @@ function randomSpawnPoint() {
   };
 }
 
-function spawnEnemy() {
+function spawnEnemy(forceElite = false) {
   const eliteChance = elapsed < 22 ? 0 : Math.min(.07 + (elapsed - 22) * .001, .14);
-  const isElite = Math.random() < eliteChance;
+  const isElite = forceElite || Math.random() < eliteChance;
   const roll = Math.random();
   let kind = 'crawler';
   if (roll < .24) kind = 'wisp';
@@ -488,8 +598,9 @@ function spawnEnemy() {
   const profile = profiles[kind];
   const point = randomSpawnPoint();
   const scale = isElite ? 1.25 : 1;
-  const maxHp = Math.ceil((profile.hp + Math.floor(elapsed / 70)) * (isElite ? 5 : 1));
-  enemies.push({
+  const nightmareScale = selectedDifficulty === 'nightmare' ? 1.18 : 1;
+  const maxHp = Math.ceil((profile.hp + Math.floor(elapsed / 70)) * (isElite ? 5 : 1) * nightmareScale);
+  enemies.push(pooledObject(enemyPool, {
     ...point,
     kind,
     name: isElite ? `精英${kind === 'brute' ? '重装体' : kind === 'spitter' ? '裂隙射手' : '蚀星兽'}` : profile.name,
@@ -504,16 +615,17 @@ function spawnEnemy() {
     attackCooldown: 1.2 + Math.random() * 1.8,
     wobble: Math.random() * Math.PI * 2,
     slowTimer: 0,
-    slowFactor: 1
-  });
+    slowFactor: 1,
+    bladeCooldown: 0
+  }));
 }
 
 function spawnBoss() {
   const definition = bossDefinitions[bossSequence % bossDefinitions.length];
   const point = randomSpawnPoint();
   bossSequence++;
-  const maxHp = 125 + Math.floor(elapsed * .6) + (bossSequence - 1) * 35;
-  enemies.push({
+  const maxHp = Math.ceil((125 + Math.floor(elapsed * .6) + (bossSequence - 1) * 35) * (selectedDifficulty === 'nightmare' ? 1.18 : 1));
+  enemies.push(pooledObject(enemyPool, {
     ...point,
     kind: definition.id,
     name: definition.name,
@@ -531,19 +643,30 @@ function spawnBoss() {
     skillState: null,
     wobble: 0,
     slowTimer: 0,
-    slowFactor: 1
-  });
-  nextBossAt = elapsed + 68;
+    slowFactor: 1,
+    bladeCooldown: 0
+  }));
+  nextBossAt = elapsed + 45 + Math.random() * 20 - 10;
   statusEl.textContent = `首领来袭：${definition.name} · ${definition.skill}`;
+  ArcadeCommon.Fx.playTone(110, .3, 'sawtooth');
   updateBossHud();
 }
 
 function damagePlayer(amount, source) {
   if (!running || player.invulnerable > 0) return false;
+  const guardChance = Math.min(.4, (character.guardChance || 0) + (talentRanks.guardian || 0) * .08);
+  if (Math.random() < guardChance) {
+    player.invulnerable = .2;
+    statusEl.textContent = `${source}被折光护盾抵消`;
+    ArcadeCommon.Fx.playTone(520, .06, 'sine');
+    return false;
+  }
   player.hp = Math.max(0, player.hp - amount);
+  damageTaken += amount;
   player.invulnerable = 1.05;
   burst(player.x, player.y, '#ff83ba', 14);
   statusEl.textContent = `${source} · 生命 ${player.hp}/${player.maxHp}`;
+  ArcadeCommon.Fx.playTone(95, .12, 'sawtooth');
   updateHud();
   if (player.hp <= 0) {
     endGame();
@@ -567,7 +690,7 @@ function fireHostileVolley(enemy, count = 1, spread = 0) {
   for (let i = 0; i < count; i++) {
     const offset = count === 1 ? 0 : (i / (count - 1) - .5) * spread;
     const angle = baseAngle + offset;
-    hostileProjectiles.push({
+    hostileProjectiles.push(pooledObject(hostileProjectilePool, {
       x: enemy.x + Math.cos(angle) * (enemy.r + 4),
       y: enemy.y + Math.sin(angle) * (enemy.r + 4),
       vx: Math.cos(angle) * 210,
@@ -577,7 +700,7 @@ function fireHostileVolley(enemy, count = 1, spread = 0) {
       life: 4,
       color: enemy.isBoss ? enemy.color : '#b99bff',
       source: enemy.name
-    });
+    }));
   }
 }
 
@@ -663,10 +786,12 @@ function updateHostileProjectiles(dt) {
     shot.life -= dt;
     if (shot.life <= 0 || shot.x < -24 || shot.x > W + 24 || shot.y < -24 || shot.y > H + 24) {
       hostileProjectiles.splice(i, 1);
+      recycleObject(hostileProjectilePool, shot);
       continue;
     }
     if (Math.hypot(shot.x - player.x, shot.y - player.y) >= shot.r + player.r) continue;
     hostileProjectiles.splice(i, 1);
+    recycleObject(hostileProjectilePool, shot);
     if (damagePlayer(shot.damage, `${shot.source}·弹幕`)) return true;
   }
   return false;
@@ -690,10 +815,21 @@ function nearestEnemy() {
 
 function weaponDamage(baseDamage, weaponId) {
   const focusBonus = (talentRanks.focus || 0) * .12;
+  const overchargeBonus = (talentRanks.overcharge || 0) * .02;
   const signatureBonus = character.signatureTalent === 'astralEcho' && weaponId === 'lance'
     ? talentRanks.astralEcho || 0
     : 0;
-  return (baseDamage + character.damageBonus + signatureBonus) * (1 + focusBonus);
+  const evolutionBonus = evolvedWeapons[weaponId] ? 1.45 : 1;
+  return (baseDamage + character.damageBonus + signatureBonus) * (1 + focusBonus + overchargeBonus) * evolutionBonus;
+}
+
+function dealWeaponDamage(enemy, amount, weaponId) {
+  const criticalChance = Math.min(.55, (character.critChance || 0) + (talentRanks.precision || 0) * .05);
+  const critical = Math.random() < criticalChance;
+  const dealt = amount * (critical ? 2 : 1);
+  enemy.hp -= dealt;
+  damageByWeapon[weaponId] = (damageByWeapon[weaponId] || 0) + dealt;
+  return dealt;
 }
 
 function fireStarLance(weaponLevel) {
@@ -706,15 +842,16 @@ function fireStarLance(weaponLevel) {
   for (let i = 0; i < count; i++) {
     const offset = count === 1 ? 0 : (i / (count - 1) - .5) * spread * 2;
     const angle = baseAngle + offset;
-    projectiles.push({
+    projectiles.push(pooledObject(projectilePool, {
       x: player.x + Math.cos(angle) * 19,
       y: player.y + Math.sin(angle) * 19,
       vx: Math.cos(angle) * (470 + weaponLevel * 12),
       vy: Math.sin(angle) * (470 + weaponLevel * 12),
       r: 5,
       damage: weaponDamage(1 + Math.floor((weaponLevel - 1) / 2), 'lance'),
-      hitsLeft: 1 + Math.floor((weaponLevel - 1) / 2)
-    });
+      hitsLeft: 1 + Math.floor((weaponLevel - 1) / 2) + (evolvedWeapons.lance ? 3 : 0),
+      weaponId: 'lance'
+    }));
   }
 }
 
@@ -722,11 +859,11 @@ function fireFrostShard(weaponLevel) {
   const target = nearestEnemy();
   if (!target) return;
   const baseAngle = Math.atan2(target.y - player.y, target.x - player.x);
-  const count = 1 + Math.floor((weaponLevel - 1) / 3);
+  const count = 1 + Math.floor((weaponLevel - 1) / 3) + (evolvedWeapons.frost ? 1 : 0);
   for (let i = 0; i < count; i++) {
     const offset = count === 1 ? 0 : (i / (count - 1) - .5) * .3;
     const angle = baseAngle + offset;
-    projectiles.push({
+    projectiles.push(pooledObject(projectilePool, {
       x: player.x + Math.cos(angle) * 19,
       y: player.y + Math.sin(angle) * 19,
       vx: Math.cos(angle) * (390 + weaponLevel * 15),
@@ -735,15 +872,16 @@ function fireFrostShard(weaponLevel) {
       damage: weaponDamage(1 + Math.floor((weaponLevel - 1) / 3), 'frost'),
       hitsLeft: 1,
       kind: 'frost',
-      slowDuration: 1.4 + weaponLevel * .12 + (character.frostDurationBonus || 0) + (talentRanks.frostMastery || 0) * .5
-    });
+      slowDuration: 1.4 + weaponLevel * .12 + (character.frostDurationBonus || 0) + (talentRanks.frostMastery || 0) * .5 + (evolvedWeapons.frost ? 1.2 : 0),
+      weaponId: 'frost'
+    }));
   }
 }
 
 function castChainLightning(weaponLevel) {
   let target = nearestEnemy();
   if (!target) return;
-  const maxTargets = 1 + Math.floor((weaponLevel - 1) / 2) + (character.chainBonus || 0) + (talentRanks.stormChain || 0);
+  const maxTargets = 1 + Math.floor((weaponLevel - 1) / 2) + (character.chainBonus || 0) + (talentRanks.stormChain || 0) + (evolvedWeapons.lightning ? 3 : 0);
   const hitTargets = new Set();
   let fromX = player.x;
   let fromY = player.y;
@@ -752,7 +890,7 @@ function castChainLightning(weaponLevel) {
   for (let i = 0; i < maxTargets && target; i++) {
     hitTargets.add(target);
     lightningArcs.push({ x1: fromX, y1: fromY, x2: target.x, y2: target.y, life: .22 });
-    target.hp -= baseDamage * Math.max(.55, 1 - i * .12);
+    dealWeaponDamage(target, baseDamage * Math.max(.55, 1 - i * .12), 'lightning');
     burst(target.x, target.y, '#ffe28c', 5);
     if (target.hp <= 0) defeatEnemy(target);
     fromX = target.x;
@@ -775,11 +913,11 @@ function castChainLightning(weaponLevel) {
 function plantThornZone(weaponLevel) {
   const target = nearestEnemy();
   if (!target) return;
-  const duration = 2.2 + weaponLevel * .25 + (character.zoneDurationBonus || 0) + (talentRanks.rootEcho || 0) * .45;
+  const duration = 2.2 + weaponLevel * .25 + (character.zoneDurationBonus || 0) + (talentRanks.rootEcho || 0) * .45 + (evolvedWeapons.seed ? 2.2 : 0);
   thornZones.push({
     x: target.x,
     y: target.y,
-    radius: 34 + weaponLevel * 7,
+    radius: (34 + weaponLevel * 7 + (evolvedWeapons.seed ? 38 : 0)) * (1 + (talentRanks.area || 0) * .1),
     life: duration,
     duration,
     tick: .12,
@@ -795,27 +933,31 @@ function updateThornZones(dt) {
     if (zone.life <= 0) continue;
     if (zone.tick > 0) continue;
     zone.tick = .45;
-    for (const enemy of enemies.slice()) {
+    for (let index = enemies.length - 1; index >= 0; index--) {
+      const enemy = enemies[index];
       if (Math.hypot(enemy.x - zone.x, enemy.y - zone.y) > zone.radius + enemy.r) continue;
-      enemy.hp -= zone.damage;
+      dealWeaponDamage(enemy, zone.damage, 'seed');
       burst(enemy.x, enemy.y, '#9af0c1', 3);
       if (enemy.hp <= 0) defeatEnemy(enemy);
     }
   }
-  thornZones = thornZones.filter(zone => zone.life > 0);
-  lightningArcs = lightningArcs.filter(arc => {
-    arc.life -= dt;
-    return arc.life > 0;
-  });
+  for (let i = thornZones.length - 1; i >= 0; i--) {
+    if (thornZones[i].life <= 0) thornZones.splice(i, 1);
+  }
+  for (let i = lightningArcs.length - 1; i >= 0; i--) {
+    lightningArcs[i].life -= dt;
+    if (lightningArcs[i].life <= 0) lightningArcs.splice(i, 1);
+  }
 }
 
 function castNovaPulse(weaponLevel) {
-  const radius = 88 + weaponLevel * 15 + (character.signatureTalent === 'novaMastery' ? (talentRanks.novaMastery || 0) * 14 : 0);
+  const radius = (88 + weaponLevel * 15 + (character.signatureTalent === 'novaMastery' ? (talentRanks.novaMastery || 0) * 14 : 0) + (evolvedWeapons.nova ? 65 : 0)) * (1 + (talentRanks.area || 0) * .1);
   const damage = weaponDamage(1 + Math.floor(weaponLevel / 2), 'nova');
   let hits = 0;
-  for (const enemy of enemies.slice()) {
+  for (let index = enemies.length - 1; index >= 0; index--) {
+    const enemy = enemies[index];
     if (Math.hypot(enemy.x - player.x, enemy.y - player.y) > radius + enemy.r) continue;
-    enemy.hp -= damage;
+    dealWeaponDamage(enemy, damage, 'nova');
     hits++;
     burst(enemy.x, enemy.y, '#c6a9ff', 5);
     if (enemy.hp <= 0) defeatEnemy(enemy);
@@ -826,9 +968,9 @@ function castNovaPulse(weaponLevel) {
 
 function updateOrbitBlades(dt, weaponLevel) {
   const tempoBonus = character.signatureTalent === 'bladeTempo' ? (talentRanks.bladeTempo || 0) * .2 : 0;
-  orbitAngle += dt * (1.7 + weaponLevel * .2 + tempoBonus);
-  const bladeCount = weaponLevel;
-  const orbitRadius = 42 + Math.min(weaponLevel, 4) * 4;
+  orbitAngle += dt * (1.7 + weaponLevel * .2 + tempoBonus + (character.orbitSpeedBonus || 0) + (evolvedWeapons.blades ? .8 : 0));
+  const bladeCount = weaponLevel + (evolvedWeapons.blades ? 2 : 0);
+  const orbitRadius = 42 + Math.min(weaponLevel, 4) * 4 + (evolvedWeapons.blades ? 12 : 0);
   const defeatedEnemies = [];
   for (const enemy of enemies) {
     enemy.bladeCooldown = Math.max(0, (enemy.bladeCooldown || 0) - dt);
@@ -838,7 +980,7 @@ function updateOrbitBlades(dt, weaponLevel) {
       const bladeX = player.x + Math.cos(angle) * orbitRadius;
       const bladeY = player.y + Math.sin(angle) * orbitRadius;
       if (Math.hypot(bladeX - enemy.x, bladeY - enemy.y) < enemy.r + 9) {
-        enemy.hp -= weaponDamage(1 + Math.floor((weaponLevel - 1) / 3), 'blades');
+        dealWeaponDamage(enemy, weaponDamage(1 + Math.floor((weaponLevel - 1) / 3), 'blades'), 'blades');
         enemy.bladeCooldown = .58;
         burst(enemy.x, enemy.y, '#ffacd4', 6);
         if (enemy.hp <= 0) defeatedEnemies.push(enemy);
@@ -856,7 +998,7 @@ function updateWeapons(dt) {
       updateOrbitBlades(dt, level);
       continue;
     }
-    weaponCooldowns[id] = Math.max(0, (weaponCooldowns[id] || 0) - dt);
+    weaponCooldowns[id] = Math.max(0, (weaponCooldowns[id] || 0) - dt * (1 + (talentRanks.quickening || 0) * .06));
     if (weaponCooldowns[id] > 0) continue;
     if ((id === 'frost' || id === 'lightning' || id === 'seed') && !nearestEnemy()) continue;
 
@@ -886,8 +1028,24 @@ function endGame() {
   finalScoreEl.textContent = score;
   finalKillsEl.textContent = kills;
   finalTimeEl.textContent = formatTime(elapsed);
+  const topWeapon = Object.entries(damageByWeapon).sort((a, b) => b[1] - a[1])[0];
+  const totalDamage = Object.values(damageByWeapon).reduce((sum, amount) => sum + amount, 0);
+  const weaponShare = topWeapon
+    ? `${weaponDefinitions[topWeapon[0]].name} ${Math.round(topWeapon[1] / totalDamage * 100)}%`
+    : '尚无武器伤害';
+  const enemyMix = Object.entries(killCounts)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([kind, count]) => `${enemyLabels[kind] || kind} ${count}`)
+    .join(' · ') || '尚无击破';
+  document.getElementById('battleReport').replaceChildren(
+    reportItem('主力武器', weaponShare),
+    reportItem('击杀构成', enemyMix),
+    reportItem('受到伤害', `${damageTaken} 点`),
+    reportItem('难度', selectedDifficulty === 'nightmare' ? '噩梦' : '普通')
+  );
   gameOverScreen.classList.remove('hidden');
-  statusEl.textContent = '星蚀降临 · 生存结束';
+  statusEl.textContent = `星蚀降临 · 生存结束 · 击破 ${kills} · 承受伤害 ${damageTaken}`;
   try {
     const records = ArcadeLeaderboard.record('survivor', score, `击破 ${kills} · ${formatTime(elapsed)} · Lv.${level}`);
     ArcadeLeaderboard.render(leaderboardList, records);
@@ -896,6 +1054,22 @@ function endGame() {
     statusEl.textContent = `排行榜保存失败：${error.message}`;
   }
 }
+
+function reportItem(label, value) {
+  const item = document.createElement('p');
+  item.textContent = `${label}：${value}`;
+  return item;
+}
+
+const enemyLabels = {
+  crawler: '蚀星爪兽',
+  wisp: '幽蓝游灵',
+  brute: '裂隙重兽',
+  spitter: '虚空喷吐者',
+  colossus: '蚀月巨像',
+  weaver: '虚空织主',
+  hunter: '星骸猎手'
+};
 
 function update(dt) {
   if (!running || choosingUpgrade) return;
@@ -931,9 +1105,15 @@ function update(dt) {
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
     spawnEnemy();
-    spawnTimer = Math.max(.34, .98 - elapsed * .0025) * (.8 + Math.random() * .4);
+    const enemyMultiplier = selectedDifficulty === 'nightmare' ? 1.5 : 1;
+    spawnTimer = Math.max(.34, .98 - elapsed * .0025) * (.8 + Math.random() * .4) / enemyMultiplier;
   }
   if (elapsed >= nextBossAt && !enemies.some(enemy => enemy.isBoss)) spawnBoss();
+  if (elapsed >= 24 && kills >= nextEliteKills) {
+    for (let i = 0; i < 4; i++) spawnEnemy(true);
+    nextEliteKills += 30;
+    statusEl.textContent = '精英追猎波来袭！优先击破重装敌人。';
+  }
 
   for (const enemy of enemies) {
     enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
@@ -963,10 +1143,10 @@ function update(dt) {
   }
 
   if (updateHostileProjectiles(dt)) return;
-  shockwaves = shockwaves.filter(wave => {
-    wave.life -= dt;
-    return wave.life > 0;
-  });
+  for (let i = shockwaves.length - 1; i >= 0; i--) {
+    shockwaves[i].life -= dt;
+    if (shockwaves[i].life <= 0) shockwaves.splice(i, 1);
+  }
 
   updateWeapons(dt);
 
@@ -974,9 +1154,12 @@ function update(dt) {
     projectile.x += projectile.vx * dt;
     projectile.y += projectile.vy * dt;
   }
-  projectiles = projectiles.filter(projectile =>
-    projectile.x > -20 && projectile.x < WORLD_W + 20 && projectile.y > -20 && projectile.y < WORLD_H + 20
-  );
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    const projectile = projectiles[i];
+    if (projectile.x > -20 && projectile.x < WORLD_W + 20 && projectile.y > -20 && projectile.y < WORLD_H + 20) continue;
+    projectiles.splice(i, 1);
+    recycleObject(projectilePool, projectile);
+  }
 
   for (let i = projectiles.length - 1; i >= 0; i--) {
     for (let j = enemies.length - 1; j >= 0; j--) {
@@ -985,7 +1168,7 @@ function update(dt) {
       const hitX = shot.x - enemy.x;
       const hitY = shot.y - enemy.y;
       if (hitX * hitX + hitY * hitY < (shot.r + enemy.r) ** 2) {
-        enemy.hp -= shot.damage;
+        dealWeaponDamage(enemy, shot.damage, shot.weaponId);
         shot.hitsLeft--;
         const hitColor = shot.kind === 'frost' ? '#9defff' : '#ffd4ee';
         burst(shot.x, shot.y, hitColor, 4);
@@ -996,6 +1179,7 @@ function update(dt) {
         if (enemy.hp <= 0) defeatEnemy(enemy);
         if (shot.hitsLeft <= 0) {
           projectiles.splice(i, 1);
+          recycleObject(projectilePool, shot);
           break;
         }
       }
@@ -1017,18 +1201,24 @@ function update(dt) {
     }
     if (distance < player.r + pickupRadius) {
       orbs.splice(i, 1);
+      recycleObject(orbPool, orb);
       burst(orb.x, orb.y, '#9defff', 7);
       addExperience(orb.value);
+      ArcadeCommon.Fx.playTone(680, .055, 'sine');
       if (choosingUpgrade) return;
     }
   }
 
-  for (const particle of particles) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const particle = particles[i];
     particle.x += particle.vx * dt;
     particle.y += particle.vy * dt;
     particle.life -= dt;
+    if (particle.life <= 0) {
+      particles.splice(i, 1);
+      recycleObject(particlePool, particle);
+    }
   }
-  particles = particles.filter(particle => particle.life > 0);
   updateHud();
 }
 
@@ -1644,6 +1834,72 @@ function drawWorldMap() {
   ctx.fillText('星蚀边界 · 未测绘区域', 24, 28);
 }
 
+function drawMinimap() {
+  const width = miniMapCanvas.width;
+  const height = miniMapCanvas.height;
+  const scaleX = width / WORLD_W;
+  const scaleY = height / WORLD_H;
+  miniMapCtx.fillStyle = 'rgba(7, 9, 27, .92)';
+  miniMapCtx.fillRect(0, 0, width, height);
+  for (const region of mapRegions) {
+    miniMapCtx.fillStyle = region.color;
+    miniMapCtx.beginPath();
+    miniMapCtx.arc(region.x * scaleX, region.y * scaleY, region.radius * scaleX * .48, 0, Math.PI * 2);
+    miniMapCtx.fill();
+  }
+  miniMapCtx.strokeStyle = 'rgba(145, 190, 255, .18)';
+  miniMapCtx.lineWidth = 1;
+  miniMapCtx.strokeRect(camera.x * scaleX, camera.y * scaleY, W * scaleX, H * scaleY);
+  for (const enemy of enemies) {
+    if (!enemy.isBoss && !enemy.isElite) continue;
+    miniMapCtx.fillStyle = enemy.isBoss ? '#ff647f' : '#ffc45e';
+    miniMapCtx.beginPath();
+    miniMapCtx.arc(enemy.x * scaleX, enemy.y * scaleY, enemy.isBoss ? 3.5 : 2, 0, Math.PI * 2);
+    miniMapCtx.fill();
+  }
+  miniMapCtx.fillStyle = '#e8ffff';
+  miniMapCtx.beginPath();
+  miniMapCtx.arc(player.x * scaleX, player.y * scaleY, 3, 0, Math.PI * 2);
+  miniMapCtx.fill();
+}
+
+function drawBossIndicator() {
+  const boss = enemies.find(enemy => enemy.isBoss);
+  if (!boss) return;
+  const playerX = player.x - camera.x;
+  const playerY = player.y - camera.y;
+  const bossX = boss.x - camera.x;
+  const bossY = boss.y - camera.y;
+  if (bossX >= 0 && bossX <= W && bossY >= 0 && bossY <= H) return;
+  const dx = boss.x - player.x;
+  const dy = boss.y - player.y;
+  const angle = Math.atan2(dy, dx);
+  const margin = 30;
+  const intersections = [];
+  if (dx > 0) intersections.push((W - margin - playerX) / dx);
+  if (dx < 0) intersections.push((margin - playerX) / dx);
+  if (dy > 0) intersections.push((H - margin - playerY) / dy);
+  if (dy < 0) intersections.push((margin - playerY) / dy);
+  const scale = Math.min(...intersections.filter(value => value >= 0));
+  if (!Number.isFinite(scale)) return;
+  const x = playerX + dx * scale;
+  const y = playerY + dy * scale;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = '#ff789f';
+  ctx.shadowColor = '#ff789f';
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.moveTo(14, 0); ctx.lineTo(-8, -8); ctx.lineTo(-5, 0); ctx.lineTo(-8, 8);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#ffd4e1';
+  ctx.font = '10px Microsoft YaHei, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('首领', x, y + 18);
+}
+
 function draw() {
   ctx.fillStyle = '#0c0b21';
   ctx.fillRect(0, 0, W, H);
@@ -1775,25 +2031,20 @@ function draw() {
   }
   ctx.globalAlpha = 1;
   ctx.restore();
-}
-
-function loop(timestamp) {
-  const dt = Math.min(.033, (timestamp - lastTime) / 1000 || 0);
-  lastTime = timestamp;
-  update(dt);
-  draw();
-  requestAnimationFrame(loop);
+  drawMinimap();
+  drawBossIndicator();
 }
 
 function startGame() {
+  if (ArcadeCommon.Pause.isPaused()) return;
   resetGame();
   running = true;
-  lastTime = performance.now();
   startScreen.classList.add('hidden');
   levelUpScreen.classList.add('hidden');
   levelUpScreen.setAttribute('aria-hidden', 'true');
   gameOverScreen.classList.add('hidden');
   statusEl.textContent = `${character.name}加入战斗 · ${weaponDefinitions[character.weapon].name}已装备`;
+  ArcadeCommon.Fx.playTone(430, .1, 'triangle');
 }
 
 function movePointer(event) {
@@ -1806,6 +2057,9 @@ function movePointer(event) {
 
 document.getElementById('startButton').addEventListener('click', startGame);
 document.getElementById('restartButton').addEventListener('click', startGame);
+difficultySelect.addEventListener('change', () => {
+  selectedDifficulty = difficultySelect.value;
+});
 characterChoicesEl.addEventListener('click', event => {
   const choice = event.target.closest('[data-character]');
   if (!choice || !characters[choice.dataset.character]) return;
@@ -1825,6 +2079,7 @@ characterChoicesEl.addEventListener('click', event => {
 });
 window.addEventListener('keydown', event => {
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+  if (ArcadeCommon.Pause.isPaused()) return;
   keys[key] = true;
   if (event.key.startsWith('Arrow')) event.preventDefault();
 });
@@ -1833,11 +2088,12 @@ window.addEventListener('keyup', event => {
   keys[key] = false;
 });
 canvas.addEventListener('pointerdown', event => {
+  if (ArcadeCommon.Pause.isPaused()) return;
   pointerActive = true;
   movePointer(event);
 });
 canvas.addEventListener('pointermove', event => {
-  if (pointerActive) movePointer(event);
+  if (pointerActive && !ArcadeCommon.Pause.isPaused()) movePointer(event);
 });
 window.addEventListener('pointerup', () => {
   pointerActive = false;
@@ -1848,4 +2104,4 @@ canvas.addEventListener('pointercancel', () => {
 
 resetGame();
 draw();
-requestAnimationFrame(loop);
+ArcadeCommon.Loop.start(update, draw);

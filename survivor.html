@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>星蚀幸存者</title>
+  <meta name="description" content="选择不同旅者与武器，在大地图中迎战星蚀敌潮。" />
+  <meta name="theme-color" content="#090d21" />
+  <meta property="og:title" content="星蚀幸存者 · 星海街机" />
+  <meta property="og:description" content="收集星尘、构筑武器与天赋，挑战独特首领。" />
+  <meta property="og:image" content="https://liangyiqizhi.github.io/AI-games-/social-card.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="arcade-icon.png" />
+  <link rel="icon" href="arcade-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="arcade-common.css" />
   <link rel="stylesheet" href="survivor.css" />
   <link rel="stylesheet" href="leaderboard.css" />
 </head>
@@ -38,6 +47,7 @@
           aria-valuenow="100"
         ><div id="bossHpFill"></div></div>
       </section>
+      <canvas id="miniMapCanvas" class="survivor-minimap" width="160" height="106" aria-label="星域小地图"></canvas>
       <div id="loadoutBar" class="loadout-bar" aria-live="polite"></div>
 
       <div id="startScreen" class="overlay start-overlay">
@@ -46,18 +56,24 @@
           <p class="eyebrow">SURVIVE THE ECLIPSE</p>
           <h1>星蚀幸存者</h1>
           <p>选择角色和起始武器。武器和角色专属天赋都能在升级时强化。</p>
+          <label class="difficulty-select">难度
+            <select id="difficultySelect">
+              <option value="normal">普通</option>
+              <option value="nightmare">噩梦 · 敌潮 ×1.5 / 星尘 ×0.8</option>
+            </select>
+          </label>
           <div id="characterChoices" class="character-choices">
             <button class="character-choice selected" type="button" data-character="astral" aria-pressed="true">
               <span class="character-icon">✦</span><strong>炽星学徒</strong>
-              <span>星辉长矛 · 起始法术伤害 +1</span>
+              <span>星辉长矛 · 法术伤害 +1 · 暴击率 +10%</span>
             </button>
             <button class="character-choice" type="button" data-character="blade" aria-pressed="false">
               <span class="character-icon">◈</span><strong>环刃行者</strong>
-              <span>轨道环刃 · 移动速度 +35</span>
+              <span>轨道环刃 · 移动速度 +35 · 更快的环刃节奏</span>
             </button>
             <button class="character-choice" type="button" data-character="medic" aria-pressed="false">
               <span class="character-icon">✧</span><strong>虚空医师</strong>
-              <span>新星脉冲 · 最大生命 +1</span>
+              <span>新星脉冲 · 最大生命 +1 · 折光护盾 8%</span>
             </button>
             <button class="character-choice" type="button" data-character="frost" aria-pressed="false">
               <span class="character-icon">❄</span><strong>冰霜守望者</strong>
@@ -93,6 +109,7 @@
           <p class="eyebrow">RUN ENDED</p>
           <h2>星蚀吞没了你</h2>
           <p>本次评分 <strong id="finalScore">0</strong> · 击破 <strong id="finalKills">0</strong> 个 · 存活 <strong id="finalTime">00:00</strong></p>
+          <section id="battleReport" class="battle-report" aria-label="本局战斗报告"></section>
           <div class="arcade-leaderboard">
             <h3>排行榜 · 本地前五</h3>
             <ol id="leaderboardList" class="arcade-record-list"></ol>
@@ -110,6 +127,8 @@
     </footer>
   </main>
   <script src="arcade-leaderboard.js"></script>
+  <script src="arcade-common.js"></script>
   <script src="survivor.js"></script>
+  <script src="pwa-register.js"></script>
 </body>
 </html>

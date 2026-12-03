@@ -4,6 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>星海街机 · 小游戏</title>
+  <meta name="description" content="星海街机小游戏：塔防、方块、经营、战术与随机迷宫挑战。" />
+  <meta name="theme-color" content="#090d21" />
+  <meta property="og:title" content="星海街机 · 小游戏" />
+  <meta property="og:description" content="选择不同玩法，继续你的太空冒险。" />
+  <meta property="og:image" content="https://liangyiqizhi.github.io/AI-games-/social-card.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="arcade-icon.png" />
+  <link rel="icon" href="arcade-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="arcade-common.css" />
   <link rel="stylesheet" href="mini-game.css" />
   <link rel="stylesheet" href="leaderboard.css" />
 </head>
@@ -21,6 +30,7 @@
     <section class="mini-card">
       <div id="gameStats" class="game-stats" aria-live="polite"></div>
       <div id="gameArea" class="game-area"></div>
+      <div id="miniTouchControls" aria-label="触屏方向控制"></div>
       <div class="game-message" id="gameMessage" role="status" aria-live="polite"></div>
       <section id="miniResult" class="mini-result" hidden aria-labelledby="miniResultTitle">
         <h2 id="miniResultTitle">本次结算</h2>
@@ -35,6 +45,8 @@
     <footer><span id="controlsHint">根据游戏提示操作</span><a href="index.html">返回游戏大厅 ↗</a></footer>
   </main>
   <script src="arcade-leaderboard.js"></script>
+  <script src="arcade-common.js"></script>
   <script src="mini-game-shell.js"></script>
+  <script src="pwa-register.js"></script>
 </body>
 </html>

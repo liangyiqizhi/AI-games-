@@ -29,11 +29,11 @@
 
   function read(gameId) {
     const key = getStorageKey(gameId);
-    const raw = localStorage.getItem(key);
+    const raw = window.ArcadeCommon ? window.ArcadeCommon.Store.get(key) : localStorage.getItem(key);
     if (raw !== null) return parseRecords(raw, key);
 
     if (gameId !== 'collector') return [];
-    const legacyRaw = localStorage.getItem(legacyCollectorKey);
+    const legacyRaw = window.ArcadeCommon ? window.ArcadeCommon.Store.get(legacyCollectorKey) : localStorage.getItem(legacyCollectorKey);
     if (legacyRaw === null) return [];
     let legacyRecords;
     try {
@@ -55,7 +55,10 @@
   }
 
   function write(gameId, records) {
-    localStorage.setItem(getStorageKey(gameId), JSON.stringify(records.slice(0, 5)));
+    const key = getStorageKey(gameId);
+    const value = JSON.stringify(records.slice(0, 5));
+    if (window.ArcadeCommon) window.ArcadeCommon.Store.set(key, value);
+    else localStorage.setItem(key, value);
   }
 
   function formatDate(date) {
@@ -98,6 +101,7 @@
   function record(gameId, score, summary) {
     if (!Number.isFinite(score) || score < 0) throw new Error('成绩必须是非负数字');
     if (typeof summary !== 'string') throw new Error('成绩说明必须是文本');
+    if (score === 0) return read(gameId);
     const now = new Date();
     const records = read(gameId);
     records.push({ score: Math.floor(score), summary, date: formatDate(now), timestamp: now.getTime() });
@@ -107,6 +111,11 @@
   }
 
   function clear(gameId) {
+    if (window.ArcadeCommon) {
+      window.ArcadeCommon.Store.remove(getStorageKey(gameId));
+      if (gameId === 'collector') window.ArcadeCommon.Store.remove(legacyCollectorKey);
+      return;
+    }
     localStorage.removeItem(getStorageKey(gameId));
     if (gameId === 'collector') localStorage.removeItem(legacyCollectorKey);
   }

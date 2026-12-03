@@ -1,6 +1,6 @@
 # 星海街机 · AI Games
 
-一个纯前端的小游戏合集，收录七款以太空为主题的独立小游戏。无需安装、无需构建，打开网页即玩。
+一个纯前端的小游戏合集，收录七款以太空为主题的独立小游戏。支持手机触控、暂停、离线缓存与本地排行榜。
 
 **在线试玩：** <https://liangyiqizhi.github.io/AI-games-/>
 
@@ -10,13 +10,13 @@
 
 | # | 游戏 | 类型 | 操作方式 | 入口 |
 |---|------|------|----------|------|
-| 01 | 星际收集者 | 街机驾驶 · 躲避收集 | `←` `→` 或 `A` `D` 移动，`空格` 加速，`J` 发射导弹 | `collector.html` |
-| 02 | 星蚀幸存者 | 弹幕生存 · 自动攻击 | 在大型星域中由镜头跟随角色移动；`W` `A` `S` `D` 或方向键移动，也可在画布上按住拖动 | `survivor.html` |
-| 03 | 轨道防线 | 塔防策略 | 点击空置炮台位放置炮塔（50 能源），点击已有炮塔升级（40 能源） | `mini-game.html?game=orbital` |
-| 04 | 量子方块 | 益智消除 | `←` `→` 移动，`↑` 旋转，`↓` 加速下落，`空格` 直接落下 | `mini-game.html?game=blocks` |
-| 05 | 星港经营者 | 轻量经营 | 每个周期选择一项行动后结束周期，共八个航班周期，期间会触发随机事件 | `mini-game.html?game=station` |
-| 06 | 虫洞棋局 | 回合战术 | 点击相邻格移动，点击相邻敌人发起近战；清空敌军即获胜 | `mini-game.html?game=tactics` |
-| 07 | 深空快递 | 迷宫竞速 | 方向键或 `W` `A` `S` `D` 移动，收齐三件货物后前往出口 | `mini-game.html?game=delivery` |
+| 01 | 星际收集者 | 街机驾驶 · 躲避收集 | `←` `→` 或摇杆移动，`空格`/触控加速，`J`/触控发射；星晶经验升级 | `collector.html` |
+| 02 | 星蚀幸存者 | 弹幕生存 · 自动攻击 | 大型星域跟随镜头；WASD、方向键或画布拖动；含难度、武器进化与小地图 | `survivor.html` |
+| 03 | 轨道防线 | 塔防策略 | 双路径、三类炮塔、备战期、升级/出售/修理与目标优先级 | `mini-game.html?game=orbital` |
+| 04 | 量子方块 | 益智消除 | 方向键移动，↑ 旋转，按住 ↓ 软降，空格硬降，C/Shift 暂存；有预览与幽灵落点 | `mini-game.html?game=blocks` |
+| 05 | 星港经营者 | 轻量经营 | 八周期资源管理；商船行动冷却、固定船体损耗与事件规避 | `mini-game.html?game=station` |
+| 06 | 虫洞棋局 | 回合战术 | 每回合 2 点行动力；随机连通地图、近战/远程敌人与冲刺 | `mini-game.html?game=tactics` |
+| 07 | 深空快递 | 迷宫竞速 | 随机可达迷宫、动态时限、巡逻无人机与传送门；支持触屏方向键 | `mini-game.html?game=delivery` |
 
 除《星际收集者》与《星蚀幸存者》各自独立成页外，其余五款共用一个容器页面 `mini-game.html`，通过 URL 参数 `?game=<id>` 加载对应的游戏脚本。
 
@@ -33,6 +33,8 @@
 │
 ├── game.js                 星际收集者：游戏循环、飞船、陨石、导弹、强化
 ├── survivor.js             星蚀幸存者：大地图与跟随镜头、角色敌人立绘、武器与天赋
+├── arcade-common.js        共享输入、游戏循环、暂停、音效与存储接口
+├── arcade-common.css       共享暂停层、触控控件与控制按钮样式
 ├── mini-game-shell.js      小游戏注册表与脚本加载调度
 ├── arcade-leaderboard.js   排行榜的读写、排序与渲染
 ├── orbital-defense.js      轨道防线
@@ -45,27 +47,28 @@
 ├── style.css               星际收集者样式
 ├── survivor.css            星蚀幸存者样式
 ├── mini-game.css           小游戏容器与通用控件样式
-└── leaderboard.css         排行榜组件样式
+├── leaderboard.css         排行榜组件样式
+├── manifest.webmanifest    PWA 名称、主题与安装图标
+├── service-worker.js       离线资源缓存
+├── pwa-register.js         Service Worker 注册
+├── arcade-icon.png         PWA / iOS 图标（512×512）
+├── arcade-icon.svg         PWA 图标
+├── social-card.svg         分享卡片矢量源图
+└── social-card.png         1200×630 分享卡片
 ```
 
 ---
 
 ## 本地运行
 
-项目是纯静态页面，两种方式都可以：
-
-**方式一：直接双击 `index.html`**
-
-代码中没有使用 `fetch` 或 ES Modules，因此 `file://` 协议下也能完整运行，不会触发浏览器的跨域限制。
-
-**方式二：起一个本地服务器（推荐，与线上环境一致）**
+项目是纯静态页面。直接打开 `index.html` 可以游玩；若要使用排行榜、PWA 安装和离线缓存，请通过本地服务器访问：
 
 ```bash
 cd 项目目录
 python -m http.server 8080 --bind 127.0.0.1
 ```
 
-然后访问 <http://localhost:8080/>。用 Node 也可以：`npx serve .`
+然后访问 <http://localhost:8080/>。Service Worker 需要 HTTPS 或本机 localhost/127.0.0.1。
 
 > 部分浏览器会在 `file://` 下限制本地存储，导致排行榜无法保存；需要排行榜正常工作时请使用本地服务器方式。
 
@@ -73,7 +76,7 @@ python -m http.server 8080 --bind 127.0.0.1
 
 ## 排行榜
 
-每款游戏各自维护一份前五名记录，数据保存在浏览器 `localStorage` 中，键名前缀为 `starlightArcadeLeaderboard:`（如 `starlightArcadeLeaderboard:survivor`）。
+每款游戏各自维护一份前五名记录，数据保存在浏览器 `localStorage` 中，键名前缀为 `starlightArcadeLeaderboard:`（如 `starlightArcadeLeaderboard:survivor`）。零分失败记录不写入排行榜。
 
 排行逻辑集中在 `arcade-leaderboard.js`，对外暴露 `window.ArcadeLeaderboard`：
 
@@ -90,12 +93,22 @@ python -m http.server 8080 --bind 127.0.0.1
 
 ---
 
+## 共享体验与离线
+
+- 页面隐藏时自动暂停，顶部按钮或 `Esc` 可手动暂停；恢复后需要显式继续。
+- 《星际收集者》提供触屏摇杆与加速/发射按钮；《深空快递》提供方向键触控板。
+- 共享 WebAudio 音效可在各游戏页面静音；收藏者每日种子挑战当天一致。
+- GitHub Pages 使用 `manifest.webmanifest` 与 `service-worker.js` 提供安装和离线缓存。首次访问需要联网完成缓存。
+- `arcade-common.js` 统一提供 `Input`、`Loop`、`Pause`、`Fx`、`Store` 与绘制辅助接口。
+
+---
+
 ## 技术栈
 
 - 原生 HTML / CSS / JavaScript，**零依赖、零构建**
 - 使用 Canvas 2D 绘制游戏画面
 - 全部资源本地化，不请求任何外部 CDN
-- 代码规模约 3800 行，其中 `survivor.js` 最大（约 1360 行）
+- 游戏状态与渲染按游戏拆分；`arcade-common.js` 统一处理共享输入、暂停、循环、音效和存储
 
 ---
 

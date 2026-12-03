@@ -1,0 +1,24 @@
+{
+  "name": "星海街机",
+  "short_name": "星海街机",
+  "description": "即开即玩的七款太空主题小游戏。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#090d21",
+  "theme_color": "#090d21",
+  "icons": [
+    {
+      "src": "./arcade-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./arcade-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

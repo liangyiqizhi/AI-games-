@@ -7,6 +7,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>星际收集者</title>
+  <meta name="description" content="驾驶飞船收集星晶、躲避陨石，在每日相同的星域种子中挑战高分。" />
+  <meta name="theme-color" content="#090d21" />
+  <meta property="og:title" content="星际收集者 · 星海街机" />
+  <meta property="og:description" content="收集星晶、强化飞船，迎战陨石与首领。" />
+  <meta property="og:image" content="https://liangyiqizhi.github.io/AI-games-/social-card.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="arcade-icon.png" />
+  <link rel="icon" href="arcade-icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="arcade-common.css" />
   <link rel="stylesheet" href="style.css" />
   <link rel="stylesheet" href="leaderboard.css" />
 </head>
@@ -21,19 +30,24 @@
         <div class="stat"><span>得分</span><strong id="score">0</strong></div>
         <div class="stat"><span>等级</span><strong id="level">1</strong></div>
         <div class="stat"><span>生命</span><strong id="lives">3</strong></div>
+        <div class="stat"><span>燃料</span><strong id="fuel">100</strong></div>
       </div>
       <button id="soundButton" class="icon-button" aria-label="切换音效">🔊</button>
     </header>
 
     <section class="game-card">
       <canvas id="gameCanvas" width="960" height="540" aria-label="游戏画布"></canvas>
+      <div id="collectorTouchControls" aria-label="触屏飞船控制"></div>
+      <div id="experienceTrack" class="collector-xp-track" role="progressbar" aria-label="星晶经验" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="experienceFill"></div></div>
+      <div id="bossHud" class="collector-boss-hud" hidden><strong id="bossName">陨石暴君</strong><span id="bossHpText"></span><div class="boss-hp-track"><div id="bossHpFill"></div></div></div>
 
       <div id="startScreen" class="overlay">
         <div class="overlay-panel">
           <div class="planet">🪐</div>
           <p class="eyebrow">深空任务 01</p>
           <h1>星际收集者</h1>
-          <p>躲开陨石，收集散落的星晶。</p>
+          <p>躲开陨石、收集星晶积累经验，挑战每日相同的星域种子。</p>
+          <p class="daily-seed">每日种子：<strong id="dailySeed"></strong></p>
           <button id="startButton" class="primary-button">开始游戏</button>
           <div class="controls">
             <span><kbd>←</kbd><kbd>→</kbd> 移动</span>
@@ -77,6 +91,8 @@
   </main>
 
   <script src="arcade-leaderboard.js"></script>
+  <script src="arcade-common.js"></script>
   <script src="game.js"></script>
+  <script src="pwa-register.js"></script>
 </body>
 </html>

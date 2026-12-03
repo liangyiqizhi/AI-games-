@@ -46,11 +46,27 @@ button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset:
 .action-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .action-row .game-button { color: #ecedff; background: #242347; border-color: rgba(170, 160, 255, .3); }
 .station-panel { width: min(670px, 100%); }
+.blocks-layout { display: flex; justify-content: center; align-items: flex-start; gap: 14px; }
+.blocks-board { flex: 0 1 300px; }
+.blocks-side-panel { display: grid; width: 120px; gap: 12px; }
+.blocks-side-panel > div { overflow: hidden; border: 1px solid rgba(166, 185, 255, .13); border-radius: 9px; color: #aab4d6; background: #10152d; text-align: center; font-size: 11px; }
+.blocks-side-panel canvas { width: 100%; height: auto; }
+.blocks-side-panel .game-button { padding: 8px 6px; font-size: 11px; }
+.blocks-controls .game-button { min-width: 48px; }
 .resource-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-bottom: 16px; }
 .resource-card { padding: 12px 8px; border: 1px solid rgba(166, 185, 255, .13); border-radius: 10px; background: rgba(20, 26, 58, .86); text-align: center; }
 .resource-card span { display: block; color: #9da8cf; font-size: 11px; }
 .resource-card strong { display: block; margin-top: 6px; color: var(--yellow); font-size: 19px; }
 .station-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.tower-type-row { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.tower-type-row .game-button, .defense-actions .game-button { padding: 8px 10px; font-size: 11px; }
+.tower-type-row .selected { border-color: #ffe083; color: #ffe083; box-shadow: 0 0 14px rgba(255, 215, 106, .18); }
+.defense-actions { margin-top: 8px; }
+.wave-forecast { min-height: 18px; margin: 8px 0 0; color: #aab4d6; text-align: center; font-size: 11px; }
+.station-rating { margin: 0 0 12px; color: #c5c8e3; text-align: center; font-size: 12px; }
+.station-event-decision { margin-top: 12px; padding: 10px; border: 1px solid rgba(255, 139, 165, .3); border-radius: 10px; background: rgba(67, 25, 50, .28); text-align: center; }
+.station-event-decision[hidden] { display: none; }
+.station-event-decision p { color: #ffd1de; font-size: 12px; }
 .station-action { min-height: 70px; padding: 10px; border: 1px solid rgba(119, 230, 255, .2); border-radius: 11px; color: #f7f8ff; background: #171d3b; cursor: pointer; }
 .station-action strong, .station-action span { display: block; }
 .station-action strong { color: var(--accent); font-size: 13px; }
@@ -60,14 +76,23 @@ button:focus-visible, a:focus-visible { outline: 2px solid #fff; outline-offset:
 .tactical-cell:hover { border-color: var(--accent); }
 .tactical-cell.player-cell { background: #214254; box-shadow: inset 0 0 16px rgba(119, 230, 255, .3); }
 .tactical-cell.enemy-cell { background: #512546; }
+.tactical-cell.enemy-cell.ranged { color: #ffd08d; background: #4a3b2a; }
 .tactical-cell.wall-cell { color: #70799a; background: #10152d; }
+.tactical-cell.enemy-arrive { animation: enemy-arrive .18s ease-out; }
+@keyframes enemy-arrive { from { opacity: .35; transform: scale(.75); } to { opacity: 1; transform: scale(1); } }
+.tactics-difficulty { display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px; color: #aab4d6; font-size: 12px; }
+.tactics-difficulty select { padding: 6px 9px; border: 1px solid rgba(119, 230, 255, .3); border-radius: 8px; color: #f7f8ff; background: #171d3b; }
 .maze-layout { display: grid; grid-template-columns: minmax(0, 1fr) 170px; align-items: center; gap: 16px; }
-.maze-board { display: grid; grid-template-columns: repeat(12, minmax(20px, 34px)); gap: 2px; justify-content: center; }
-.maze-cell { display: grid; aspect-ratio: 1; place-items: center; border-radius: 4px; background: #1d2341; font-size: 15px; }
+.maze-board { display: grid; width: min(100%, 560px); grid-template-columns: repeat(var(--maze-cols, 12), minmax(0, 1fr)); gap: 2px; justify-content: center; }
+.maze-cell { display: grid; min-width: 0; aspect-ratio: 1; place-items: center; overflow: hidden; border-radius: 4px; background: #1d2341; font-size: clamp(8px, 2vw, 15px); transition: background-color .12s, transform .12s; }
 .maze-cell.wall { background: #0c1027; }
 .maze-cell.exit { color: #95f4ce; background: #153745; }
-.maze-cell.package { color: #ffe083; }
+.maze-cell.package { color: #ffe083; background: #40394a; }
 .maze-cell.player { color: #fff; background: #315576; box-shadow: 0 0 12px rgba(119, 230, 255, .4); }
+.maze-cell.portal { color: #d3a9ff; background: #382854; }
+.maze-cell.drone { color: #ff9aaf; background: #49243b; animation: drone-pulse .7s ease-in-out infinite alternate; }
+@keyframes drone-pulse { to { transform: scale(.88); box-shadow: 0 0 10px rgba(255, 115, 153, .45); } }
+.touch-mode-dpad { width: fit-content; }
 .maze-help { color: #aab4d6; font-size: 12px; line-height: 1.8; }
 footer { display: flex; justify-content: space-between; padding: 16px 3px 26px; color: #818daa; font-size: 11px; }
 
@@ -75,7 +100,13 @@ footer { display: flex; justify-content: space-between; padding: 16px 3px 26px; 
   .mini-shell { width: calc(100vw - 20px); }
   .mini-card { min-height: 330px; padding: 12px 8px; }
   .resource-grid { grid-template-columns: repeat(2, 1fr); }
+  .blocks-layout { align-items: center; gap: 8px; }
+  .blocks-side-panel { width: 72px; gap: 8px; }
+  .blocks-side-panel canvas { width: 70px; }
+  .blocks-controls { gap: 5px; }
+  .blocks-controls .game-button { min-width: 0; padding: 9px 8px; font-size: 11px; }
+  .defense-actions .game-button, .tower-type-row .game-button { padding: 8px 7px; font-size: 10px; }
   .maze-layout { grid-template-columns: 1fr; }
-  .maze-cell { font-size: 11px; }
+  .maze-cell { font-size: clamp(8px, 2.5vw, 12px); }
   footer { font-size: 10px; }
 }

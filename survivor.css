@@ -23,7 +23,7 @@ body {
 }
 
 .survivor-shell { width: min(960px, calc(100vw - 32px)); }
-.topbar { height: 64px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 18px; }
+.topbar { height: 64px; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
 .brand { display: flex; align-items: center; gap: 9px; color: #f8f6ff; font-weight: 900; letter-spacing: 1px; text-decoration: none; }
 .brand-mark { color: var(--accent); font-size: 24px; text-shadow: 0 0 18px var(--accent); }
 .stats { display: flex; gap: 9px; }
@@ -32,6 +32,7 @@ body {
 .stat strong { color: #ffe4a8; font-size: 16px; }
 .game-card { position: relative; overflow: hidden; border: 1px solid rgba(191, 157, 255, .2); border-radius: 18px; background: #0c0b21; box-shadow: 0 24px 75px rgba(0, 0, 0, .42); }
 canvas { display: block; width: 100%; height: auto; }
+.survivor-minimap { position: absolute; z-index: 3; top: 12px; right: 12px; width: 160px; height: 106px; border: 1px solid rgba(166, 185, 255, .28); border-radius: 8px; background: rgba(8, 10, 30, .76); opacity: .84; pointer-events: none; }
 .xp-track { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; height: 5px; background: rgba(11, 9, 28, .8); }
 .xp-track div { width: 0; height: 100%; background: linear-gradient(90deg, #bf8bff, #ff9fca); box-shadow: 0 0 12px #d88fff; transition: width .18s; }
 .boss-hud { position: absolute; z-index: 2; right: 13%; bottom: 38px; left: 13%; padding: 4px 8px 5px; border: 1px solid rgba(255, 139, 165, .34); border-radius: 8px; background: rgba(15, 8, 28, .66); box-shadow: 0 0 12px rgba(255, 71, 120, .1); pointer-events: none; transition: opacity .2s; }
@@ -46,6 +47,8 @@ canvas { display: block; width: 100%; height: auto; }
 .hidden { opacity: 0; pointer-events: none; }
 .overlay-panel { width: min(680px, 100%); text-align: center; }
 .character-select-panel { width: min(900px, 100%); padding: 18px 0; }
+.difficulty-select { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0; color: #bcb4d3; font-size: 12px; }
+.difficulty-select select { padding: 7px 10px; border: 1px solid rgba(196, 183, 255, .3); border-radius: 8px; color: #f8f6ff; background: #211b3c; }
 .character-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 8px; }
 .character-choice { min-height: 132px; padding: 14px 12px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 9px; border: 1px solid rgba(196, 183, 255, .2); border-radius: 14px; color: #f8f6ff; background: linear-gradient(145deg, rgba(38, 31, 68, .95), rgba(20, 17, 43, .96)); cursor: pointer; transition: transform .15s, border-color .15s, background .15s; }
 .character-choice:hover, .character-choice:focus-visible { transform: translateY(-2px); border-color: var(--accent); outline: none; }
@@ -80,21 +83,28 @@ kbd { display: inline-grid; min-width: 22px; height: 22px; place-items: center; 
 .upgrade-choice span { color: #c1bbd9; font-size: 11px; line-height: 1.55; }
 .upgrade-choice small { color: #9defff; font-size: 9px; letter-spacing: 1px; }
 .upgrade-choice.talent-upgrade small { color: #ffb8d7; }
+.upgrade-choice.evolution-upgrade { border-color: rgba(255, 215, 106, .58); box-shadow: inset 0 0 22px rgba(255, 215, 106, .08); }
+.upgrade-choice.evolution-upgrade small, .upgrade-choice.evolution-upgrade strong { color: #ffe083; }
+.evolution-chip { border-color: rgba(255, 215, 106, .42); color: #ffe083; }
 .back-link { display: block; width: fit-content; margin: 15px auto 0; color: #b7afd4; font-size: 12px; text-decoration: none; }
 .back-link:hover, .arcade-link:hover { color: #fff; }
 footer { height: 48px; display: flex; align-items: center; justify-content: space-between; color: #8882a7; font-size: 11px; }
 .arcade-link { color: #b6add5; text-decoration: none; }
+.battle-report { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 10px auto; color: #c1bbd9; font-size: 10px; text-align: left; }
+.battle-report p { margin: 0; padding: 6px 8px; border: 1px solid rgba(196, 183, 255, .14); border-radius: 7px; background: rgba(14, 11, 36, .65); }
 .hint { letter-spacing: .5px; }
 
 @media (max-width: 650px) {
   .survivor-shell { width: calc(100vw - 16px); }
-  .topbar { height: 58px; grid-template-columns: 1fr auto; gap: 6px; }
+  .topbar { height: 58px; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
   .brand { font-size: 12px; letter-spacing: 0; }
   .brand-mark { font-size: 19px; }
-  .stats { gap: 4px; }
-  .stat { min-width: 42px; height: 36px; gap: 0; }
+  .stats { gap: 2px; }
+  .stat { min-width: 30px; height: 32px; gap: 0; }
   .stat span { display: none; }
   .stat strong { font-size: 13px; }
+  .arcade-control-button { min-width: 34px; min-height: 32px; padding: 4px 5px; font-size: 10px; }
+  .survivor-minimap { top: 8px; right: 8px; width: 112px; height: 74px; }
   footer { height: 38px; }
   .hint { display: none; }
   .controls { flex-direction: column; gap: 8px; }
