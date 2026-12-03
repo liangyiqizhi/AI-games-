@@ -1,4 +1,4 @@
-const CACHE_NAME = 'starlight-arcade-v4';
+const CACHE_NAME = 'starlight-arcade-v7';
 const APP_ASSETS = [
   './',
   './index.html',

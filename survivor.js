@@ -76,6 +76,7 @@ const mapLandmarks = [
 let running = false;
 let choosingUpgrade = false;
 let elapsed = 0;
+let healthRegenTimer = 0;
 let kills = 0;
 let level = 1;
 let xp = 0;
@@ -119,6 +120,8 @@ let rerollsRemaining = 1;
 let skipsRemaining = 1;
 const MAX_WEAPON_SLOTS = 3;
 const MAX_PARTICLES = 300;
+const MAX_ACTIVE_ENEMIES = 240;
+const HEALTH_REGEN_INTERVAL = 30;
 const META_KEY = 'starlight-survivor-meta-v1';
 
 const characters = {
@@ -401,6 +404,7 @@ function resetGame() {
   character = characters[selectedCharacterId];
   selectedDifficulty = difficultySelect.value;
   elapsed = 0;
+  healthRegenTimer = 0;
   kills = 0;
   bossKills = 0;
   damageTaken = 0;
@@ -827,7 +831,28 @@ function randomSpawnPoint() {
   };
 }
 
+function makeEnemyRoom() {
+  if (enemies.length < MAX_ACTIVE_ENEMIES) return true;
+  let farthestIndex = -1;
+  let farthestDistance = -1;
+  for (let i = 0; i < enemies.length; i++) {
+    const enemy = enemies[i];
+    if (enemy.isBoss) continue;
+    const dx = enemy.x - player.x;
+    const dy = enemy.y - player.y;
+    const distance = dx * dx + dy * dy;
+    if (distance > farthestDistance) {
+      farthestIndex = i;
+      farthestDistance = distance;
+    }
+  }
+  if (farthestIndex < 0) return false;
+  recycleObject(enemyPool, enemies.splice(farthestIndex, 1)[0], 420);
+  return true;
+}
+
 function spawnEnemy(forceElite = false, kindOverride = null, spawnOrigin = null) {
+  if (!makeEnemyRoom()) return;
   const eliteChance = elapsed < 22 ? 0 : Math.min(.07 + (elapsed - 22) * .001, .14);
   const isElite = kindOverride === 'shardling' ? false : forceElite || Math.random() < eliteChance;
   const roll = Math.random();
@@ -883,6 +908,7 @@ function spawnEnemy(forceElite = false, kindOverride = null, spawnOrigin = null)
 }
 
 function spawnBoss() {
+  if (!makeEnemyRoom()) return;
   const definition = bossDefinitions[bossSequence % bossDefinitions.length];
   const point = randomSpawnPoint();
   bossSequence++;
@@ -1517,6 +1543,16 @@ function detonateStarBomb() {
 function update(dt) {
   if (!running || choosingUpgrade) return;
   elapsed += dt;
+  if (player.hp < player.maxHp) {
+    healthRegenTimer += dt;
+    if (healthRegenTimer >= HEALTH_REGEN_INTERVAL) {
+      healthRegenTimer -= HEALTH_REGEN_INTERVAL;
+      player.hp = Math.min(player.maxHp, player.hp + 1);
+      statusEl.textContent = `星辉自愈恢复 1 点生命 · ${player.hp}/${player.maxHp}`;
+    }
+  } else {
+    healthRegenTimer = 0;
+  }
   player.invulnerable = Math.max(0, player.invulnerable - dt);
   dashTimer = Math.max(0, dashTimer - dt);
   dashCooldown = Math.max(0, dashCooldown - dt);
@@ -1642,6 +1678,7 @@ function update(dt) {
 
   updateThornZones(dt);
 
+  let magnetCollected = false;
   for (let i = orbs.length - 1; i >= 0; i--) {
     const orb = orbs[i];
     orb.phase += dt * 3;
@@ -1668,7 +1705,7 @@ function update(dt) {
         statusEl.textContent = '拾取星海医疗包 · 恢复 1 点生命';
         ArcadeCommon.Fx.playTone(560, .08, 'sine');
       } else if (type === 'magnet') {
-        collectExperienceOrbs();
+        magnetCollected = true;
         statusEl.textContent = '拾取星尘磁铁 · 吸收全场经验';
         ArcadeCommon.Fx.playTone(760, .12, 'triangle');
       } else if (type === 'bomb') {
@@ -1677,7 +1714,13 @@ function update(dt) {
       }
       updateHud();
       if (choosingUpgrade) return;
+      if (magnetCollected) break;
     }
+  }
+
+  if (magnetCollected) {
+    collectExperienceOrbs();
+    if (choosingUpgrade) return;
   }
 
   let particleWriteIndex = 0;
@@ -2575,7 +2618,16 @@ function draw() {
     ctx.restore();
   }
   drawBossTelegraphs();
-  for (const enemy of enemies) drawEnemy(enemy);
+  for (const enemy of enemies) {
+    const margin = enemy.r + 24;
+    if (
+      enemy.x + margin < camera.x ||
+      enemy.x - margin > camera.x + W ||
+      enemy.y + margin < camera.y ||
+      enemy.y - margin > camera.y + H
+    ) continue;
+    drawEnemy(enemy);
+  }
   for (const shot of hostileProjectiles) {
     ctx.save();
     ctx.shadowColor = shot.color;
