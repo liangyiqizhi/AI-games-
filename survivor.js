@@ -27,6 +27,16 @@ const leaderboardList = document.getElementById('leaderboardList');
 const miniMapCanvas = document.getElementById('miniMapCanvas');
 const miniMapCtx = miniMapCanvas.getContext('2d');
 const difficultySelect = document.getElementById('difficultySelect');
+const objectiveHud = document.getElementById('objectiveHud');
+const objectiveText = document.getElementById('objectiveText');
+const objectiveFill = document.getElementById('objectiveFill');
+const objectiveTrack = objectiveHud.querySelector('[role="progressbar"]');
+const phaseDodgeButton = document.getElementById('phaseDodgeButton');
+const phaseDodgeCooldown = document.getElementById('phaseDodgeCooldown');
+const metaCoinsEl = document.getElementById('metaCoins');
+const metaSaveStatus = document.getElementById('metaSaveStatus');
+const achievementList = document.getElementById('achievementList');
+const finalCoinsEl = document.getElementById('finalCoins');
 
 const W = canvas.width;
 const H = canvas.height;
@@ -93,10 +103,23 @@ let nextEliteKills = 30;
 let selectedDifficulty = 'normal';
 let evolvedWeapons = {};
 let damageTaken = 0;
+let bossKills = 0;
 let damageByWeapon = {};
 let killCounts = {};
 let pointerTarget = null;
 let pointerActive = false;
+let extractionBeacon = null;
+let extractionProgress = 0;
+let isExtracting = false;
+let dashTimer = 0;
+let dashCooldown = 0;
+let runFinalized = false;
+let currentUpgradeChoices = [];
+let rerollsRemaining = 1;
+let skipsRemaining = 1;
+const MAX_WEAPON_SLOTS = 3;
+const MAX_PARTICLES = 300;
+const META_KEY = 'starlight-survivor-meta-v1';
 
 const characters = {
   astral: {
@@ -174,8 +197,142 @@ const characters = {
     speedBonus: 0,
     maxHpBonus: 0,
     zoneDurationBonus: .7
+  },
+  prism: {
+    name: '折光使徒',
+    shortName: '折光',
+    weapon: 'nova',
+    signatureTalent: 'novaMastery',
+    description: '新星脉冲 · 最大生命 +2 · 折光护盾 15%',
+    damageBonus: 0,
+    critChance: .02,
+    guardChance: .15,
+    speedBonus: 0,
+    maxHpBonus: 2
+  },
+  eclipse: {
+    name: '星蚀猎手',
+    shortName: '猎手',
+    weapon: 'lightning',
+    signatureTalent: 'stormChain',
+    description: '跃迁闪电 · 移动速度 +20 · 暴击率 +8%',
+    damageBonus: 0,
+    critChance: .08,
+    guardChance: 0,
+    speedBonus: 20,
+    maxHpBonus: 0
   }
 };
+
+const baseCharacterIds = ['astral', 'blade', 'medic', 'frost', 'storm', 'grove'];
+const characterUnlockCosts = { prism: 450, eclipse: 700 };
+const achievementDefinitions = [
+  { id: 'long-haul', name: '长夜远征', description: '单局存活 15 分钟', reward: 100 },
+  { id: 'untouched', name: '无伤穿行', description: '无伤存活 3 分钟', reward: 100 },
+  { id: 'extinction', name: '星海清道夫', description: '单局击破 500 个敌人', reward: 250 },
+  { id: 'evacuation', name: '安全返航', description: '成功完成一次撤离', reward: 100 }
+];
+
+function createDefaultMeta() {
+  return {
+    format: 'starlight-survivor-meta',
+    version: 1,
+    coins: 0,
+    unlockedCharacters: baseCharacterIds.slice(),
+    bonuses: { xpRank: 0, startingTalentRank: 0 },
+    achievements: [],
+    totalRuns: 0
+  };
+}
+
+function isValidMeta(value) {
+  return Boolean(value &&
+    value.format === 'starlight-survivor-meta' &&
+    value.version === 1 &&
+    Number.isInteger(value.coins) && value.coins >= 0 &&
+    Array.isArray(value.unlockedCharacters) &&
+    value.unlockedCharacters.every(id => Object.prototype.hasOwnProperty.call(characters, id)) &&
+    baseCharacterIds.every(id => value.unlockedCharacters.includes(id)) &&
+    value.bonuses && Number.isInteger(value.bonuses.xpRank) &&
+    value.bonuses.xpRank >= 0 && value.bonuses.xpRank <= 5 &&
+    Number.isInteger(value.bonuses.startingTalentRank) &&
+    value.bonuses.startingTalentRank >= 0 && value.bonuses.startingTalentRank <= 3 &&
+    Array.isArray(value.achievements) &&
+    value.achievements.every(id => achievementDefinitions.some(achievement => achievement.id === id)) &&
+    Number.isInteger(value.totalRuns) && value.totalRuns >= 0);
+}
+
+let metaWritable = true;
+let metaStorageError = '';
+function loadMeta() {
+  try {
+    const raw = localStorage.getItem(META_KEY);
+    if (raw === null) return createDefaultMeta();
+    const stored = JSON.parse(raw);
+    if (!isValidMeta(stored)) throw new Error('存档格式或版本无效');
+    return stored;
+  } catch (error) {
+    metaWritable = false;
+    metaStorageError = `星海存档读取失败：${error.message}`;
+    console.error(metaStorageError, error);
+    return createDefaultMeta();
+  }
+}
+
+let meta = loadMeta();
+
+function saveMeta() {
+  if (!metaWritable) return false;
+  try {
+    localStorage.setItem(META_KEY, JSON.stringify(meta));
+    return true;
+  } catch (error) {
+    metaWritable = false;
+    metaStorageError = `星海存档保存失败：${error.message}`;
+    console.error(metaStorageError, error);
+    renderMetaPanel();
+    return false;
+  }
+}
+
+function renderMetaPanel() {
+  metaCoinsEl.textContent = meta.coins;
+  metaSaveStatus.textContent = metaWritable ? '星币、角色解锁、永久增益与成就保存在本机。' : metaStorageError;
+  const buttons = [...document.querySelectorAll('[data-meta-purchase]')];
+  const costs = {
+    prism: characterUnlockCosts.prism,
+    eclipse: characterUnlockCosts.eclipse,
+    xp: 150 + meta.bonuses.xpRank * 150,
+    talent: 250 + meta.bonuses.startingTalentRank * 200
+  };
+  const labels = {
+    prism: meta.unlockedCharacters.includes('prism') ? '折光使徒 · 已解锁' : `解锁折光使徒 · ${costs.prism} 星币`,
+    eclipse: meta.unlockedCharacters.includes('eclipse') ? '解锁星蚀猎手 · 已解锁' : `解锁星蚀猎手 · ${costs.eclipse} 星币`,
+    xp: meta.bonuses.xpRank >= 5 ? '星尘共鸣 · 已达上限' : `永久经验 +5%（${meta.bonuses.xpRank}/5）· ${costs.xp} 星币`,
+    talent: meta.bonuses.startingTalentRank >= 3 ? '起始天赋 · 已达上限' : `每局起始天赋 +1（${meta.bonuses.startingTalentRank}/3）· ${costs.talent} 星币`
+  };
+  buttons.forEach(button => {
+    const id = button.dataset.metaPurchase;
+    const unlocked = id === 'prism' || id === 'eclipse'
+      ? meta.unlockedCharacters.includes(id)
+      : id === 'xp' ? meta.bonuses.xpRank >= 5 : meta.bonuses.startingTalentRank >= 3;
+    button.textContent = labels[id];
+    button.disabled = !metaWritable || unlocked || meta.coins < costs[id];
+  });
+  characterChoicesEl.querySelectorAll('[data-character]').forEach(button => {
+    const unlocked = meta.unlockedCharacters.includes(button.dataset.character);
+    button.classList.toggle('locked', !unlocked);
+    button.setAttribute('aria-disabled', String(!unlocked));
+  });
+  achievementList.replaceChildren(...achievementDefinitions.map(achievement => {
+    const badge = document.createElement('span');
+    const unlocked = meta.achievements.includes(achievement.id);
+    badge.className = `achievement${unlocked ? ' unlocked' : ''}`;
+    badge.textContent = `${unlocked ? '✦' : '◇'} ${achievement.name}`;
+    badge.title = `${achievement.description}${unlocked ? ' · 已完成' : ` · 奖励 ${achievement.reward} 星币`}`;
+    return badge;
+  }));
+}
 
 const weaponDefinitions = {
   lance: { name: '星辉长矛', icon: '✦', color: '#bdf7ff' },
@@ -245,6 +402,7 @@ function resetGame() {
   selectedDifficulty = difficultySelect.value;
   elapsed = 0;
   kills = 0;
+  bossKills = 0;
   damageTaken = 0;
   damageByWeapon = {};
   killCounts = {};
@@ -285,12 +443,25 @@ function resetGame() {
   shockwaves = [];
   pointerTarget = null;
   pointerActive = false;
+  extractionBeacon = null;
+  extractionProgress = 0;
+  isExtracting = false;
+  dashTimer = 0;
+  dashCooldown = 0;
+  runFinalized = false;
+  currentUpgradeChoices = [];
+  rerollsRemaining = 1;
+  skipsRemaining = 1;
   Object.keys(keys).forEach(key => { keys[key] = false; });
   choosingUpgrade = false;
   levelUpScreen.classList.add('hidden');
   levelUpScreen.setAttribute('aria-hidden', 'true');
   bossHud.classList.add('hidden');
   bossHud.setAttribute('aria-hidden', 'true');
+  objectiveHud.classList.add('hidden');
+  objectiveTrack.setAttribute('aria-valuenow', '0');
+  objectiveFill.style.width = '0%';
+  updateDodgeButton();
   updateHud();
 }
 
@@ -309,6 +480,15 @@ function updateHud() {
   xpBar.style.width = `${Math.min(100, xp / xpNeeded * 100)}%`;
   updateLoadout();
   updateBossHud();
+  updateDodgeButton();
+}
+
+function updateDodgeButton() {
+  const ready = dashCooldown <= 0;
+  const cooldownText = ready ? '空格' : `${dashCooldown.toFixed(1)} 秒`;
+  phaseDodgeCooldown.textContent = cooldownText;
+  phaseDodgeButton.disabled = !running || choosingUpgrade || !ready;
+  phaseDodgeButton.setAttribute('aria-label', ready ? '相位闪避' : `相位闪避冷却 ${cooldownText}`);
 }
 
 function updateBossHud() {
@@ -333,6 +513,8 @@ function updateLoadout() {
   const chips = Object.entries(weaponLevels)
     .filter(([, weaponLevel]) => weaponLevel > 0)
     .map(([id, weaponLevel]) => `<span class="loadout-chip weapon-chip">${weaponDefinitions[id].icon} ${weaponDefinitions[id].name} Lv.${weaponLevel}</span>`);
+  const weaponCount = Object.values(weaponLevels).filter(weaponLevel => weaponLevel > 0).length;
+  chips.unshift(`<span class="loadout-chip">${weaponCount}/${MAX_WEAPON_SLOTS} 武器槽</span>`);
   Object.entries(evolvedWeapons).filter(([, evolved]) => evolved).forEach(([id]) => {
     chips.push(`<span class="loadout-chip evolution-chip">✦ ${evolutionDefinitions[id].name}</span>`);
   });
@@ -357,8 +539,20 @@ function recycleObject(pool, object, maxPoolSize = 1200) {
   if (pool.length < maxPoolSize) pool.push(object);
 }
 
+function spawnOrb(x, y, type = 'xp', value = 1) {
+  const radius = type === 'xp' ? 6 : 9;
+  orbs.push(pooledObject(orbPool, {
+    x,
+    y,
+    r: radius,
+    value,
+    type,
+    phase: Math.random() * 6.28
+  }));
+}
+
 function addExperience(amount) {
-  xp += amount;
+  xp += amount * (1 + meta.bonuses.xpRank * .05);
   while (xp >= xpNeeded) {
     xp -= xpNeeded;
     level++;
@@ -401,8 +595,9 @@ function weaponUpgradeChoice(id) {
 }
 
 function availableUpgrades() {
+  const ownedWeaponCount = Object.values(weaponLevels).filter(weaponLevel => weaponLevel > 0).length;
   const weapons = Object.keys(weaponDefinitions)
-    .filter(id => (weaponLevels[id] || 0) < 5)
+    .filter(id => (weaponLevels[id] || 0) < 5 && ((weaponLevels[id] || 0) > 0 || ownedWeaponCount < MAX_WEAPON_SLOTS))
     .map(weaponUpgradeChoice);
   const talents = talentDefinitions
     .filter(talent => (talentRanks[talent.id] || 0) < talent.maxLevel)
@@ -445,24 +640,34 @@ function shuffled(items) {
   return result;
 }
 
-function showLevelUp() {
+function showLevelUp(resetUtilities = true, excludedKeys = []) {
   choosingUpgrade = true;
+  if (resetUtilities) {
+    rerollsRemaining = 1;
+    skipsRemaining = 1;
+  }
   levelUpLevelEl.textContent = level;
+  document.getElementById('levelUpTitle').firstChild.textContent =
+    elapsed === 0 && level === 1 && meta.bonuses.startingTalentRank > 0 ? '启程天赋 · ' : '升至等级 ';
   upgradeChoicesEl.innerHTML = '';
   const available = availableUpgrades();
   const choices = [];
-  const allOptions = available.weapons.concat(available.talents, available.evolutions);
-  if (available.evolutions.length) choices.push(shuffled(available.evolutions)[0]);
-  const weapon = shuffled(available.weapons)[0];
+  const optionKey = item => `${item.type}:${item.id}`;
+  const excluded = new Set(excludedKeys);
+  const allPossibleOptions = available.weapons.concat(available.talents, available.evolutions, fallbackUpgrades);
+  let allOptions = allPossibleOptions
+    .filter(item => !excluded.has(optionKey(item)));
+  if (allOptions.length < 3) allOptions = allPossibleOptions;
+  const evolutions = available.evolutions.filter(item => !excluded.has(optionKey(item)));
+  if (evolutions.length) choices.push(shuffled(evolutions)[0]);
+  const weapon = shuffled(available.weapons.filter(item => !excluded.has(optionKey(item))))[0];
   if (weapon && choices.length < 3) choices.push(weapon);
   const signature = allOptions.find(item => item.id === character.signatureTalent);
   if (signature && !choices.includes(signature) && choices.length < 3) choices.push(signature);
   const remaining = shuffled(allOptions.filter(item => !choices.includes(item)));
-  if (remaining.length + choices.length < 3) {
-    remaining.push(...shuffled(fallbackUpgrades));
-  }
   choices.push(...remaining.slice(0, 3 - choices.length));
-  shuffled(choices).forEach(upgrade => {
+  currentUpgradeChoices = shuffled(choices);
+  currentUpgradeChoices.forEach(upgrade => {
     const button = document.createElement('button');
     button.className = `upgrade-choice ${upgrade.type === 'talent' ? 'talent-upgrade' : upgrade.type === 'evolution' ? 'evolution-upgrade' : 'weapon-upgrade'}`;
     button.type = 'button';
@@ -480,8 +685,46 @@ function showLevelUp() {
   });
   levelUpScreen.classList.remove('hidden');
   levelUpScreen.setAttribute('aria-hidden', 'false');
+  updateUpgradeUtilities();
   upgradeChoicesEl.querySelector('button').focus();
   statusEl.textContent = '选择一项星尘强化';
+}
+
+function updateUpgradeUtilities() {
+  const rerollButton = document.getElementById('rerollUpgrade');
+  const skipButton = document.getElementById('skipUpgrade');
+  rerollButton.disabled = rerollsRemaining <= 0;
+  skipButton.disabled = skipsRemaining <= 0;
+  rerollButton.textContent = rerollsRemaining > 0 ? '重掷（1）' : '重掷已用';
+  skipButton.textContent = skipsRemaining > 0 ? '跳过并获得 3 经验（1）' : '跳过已用';
+}
+
+function rerollUpgrades() {
+  if (!choosingUpgrade || rerollsRemaining <= 0) return;
+  rerollsRemaining--;
+  showLevelUp(false, currentUpgradeChoices.map(item => `${item.type}:${item.id}`));
+}
+
+function skipUpgrade() {
+  if (!choosingUpgrade || skipsRemaining <= 0) return;
+  skipsRemaining--;
+  pendingLevelUps--;
+  xp += 3 * (1 + meta.bonuses.xpRank * .05);
+  while (xp >= xpNeeded) {
+    xp -= xpNeeded;
+    level++;
+    pendingLevelUps++;
+    xpNeeded = 9 + (level - 1) * 3;
+  }
+  updateHud();
+  if (pendingLevelUps > 0) {
+    showLevelUp();
+  } else {
+    choosingUpgrade = false;
+    levelUpScreen.classList.add('hidden');
+    levelUpScreen.setAttribute('aria-hidden', 'true');
+    statusEl.textContent = '跳过强化 · 获得 3 点经验';
+  }
 }
 
 function selectUpgrade(upgrade) {
@@ -526,7 +769,7 @@ function selectUpgrade(upgrade) {
 }
 
 function burst(x, y, color, count = 8) {
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < count && particles.length < MAX_PARTICLES; i++) {
     const angle = Math.random() * Math.PI * 2;
     const speed = Math.random() * 115 + 25;
     particles.push(pooledObject(particlePool, {
@@ -544,29 +787,33 @@ function burst(x, y, color, count = 8) {
 function defeatEnemy(enemy) {
   const index = enemies.indexOf(enemy);
   if (index < 0) return;
+  const { x, y, color, kind, isBoss, isElite, name } = enemy;
   enemies.splice(index, 1);
   recycleObject(enemyPool, enemy, 420);
   kills++;
-  killCounts[enemy.kind] = (killCounts[enemy.kind] || 0) + 1;
-  const reward = enemy.isBoss ? 12 : enemy.isElite ? 3 : 1;
+  if (isBoss) bossKills++;
+  killCounts[kind] = (killCounts[kind] || 0) + 1;
+  const reward = isBoss ? 12 : isElite ? 3 : 1;
   const difficultyXpScale = selectedDifficulty === 'nightmare' ? .8 : 1;
-  orbs.push(pooledObject(orbPool, {
-    x: enemy.x,
-    y: enemy.y,
-    r: enemy.isBoss ? 9 : 6,
-    value: Math.max(1, Math.floor((reward + (talentRanks.stardust || 0)) * difficultyXpScale)),
-    phase: Math.random() * 6.28
-  }));
-  burst(enemy.x, enemy.y, enemy.color || '#ff75b5', enemy.isBoss ? 28 : 10);
+  spawnOrb(x, y, 'xp', Math.max(1, Math.floor((reward + (talentRanks.stardust || 0)) * difficultyXpScale)));
+  if (!isBoss && Math.random() < .055) {
+    const roll = Math.random();
+    spawnOrb(x, y, roll < .42 ? 'health' : roll < .76 ? 'magnet' : 'bomb', 0);
+  }
+  burst(x, y, color || '#ff75b5', isBoss ? 28 : 10);
+  if (kind === 'splitter') {
+    spawnEnemy(false, 'shardling', { x: x - 12, y });
+    spawnEnemy(false, 'shardling', { x: x + 12, y });
+  }
   const siphonRank = talentRanks.siphon || 0;
   if (siphonRank && kills % Math.max(3, 8 - siphonRank) === 0 && player.hp < player.maxHp) {
     player.hp++;
     updateHud();
   }
-  if (enemy.isBoss) {
+  if (isBoss) {
     hostileProjectiles.forEach(projectile => recycleObject(hostileProjectilePool, projectile));
     hostileProjectiles = [];
-    statusEl.textContent = `${enemy.name}已被击破 · 获得大量星尘`;
+    statusEl.textContent = `${name}已被击破 · 获得大量星尘`;
     ArcadeCommon.Fx.playTone(160, .24, 'triangle');
   }
 }
@@ -580,30 +827,43 @@ function randomSpawnPoint() {
   };
 }
 
-function spawnEnemy(forceElite = false) {
+function spawnEnemy(forceElite = false, kindOverride = null, spawnOrigin = null) {
   const eliteChance = elapsed < 22 ? 0 : Math.min(.07 + (elapsed - 22) * .001, .14);
-  const isElite = forceElite || Math.random() < eliteChance;
+  const isElite = kindOverride === 'shardling' ? false : forceElite || Math.random() < eliteChance;
   const roll = Math.random();
   let kind = 'crawler';
-  if (roll < .24) kind = 'wisp';
-  else if (roll < .43) kind = 'brute';
-  else if (roll < .64 && elapsed > 12) kind = 'spitter';
+  if (kindOverride) kind = kindOverride;
+  else if (roll < .2) kind = 'wisp';
+  else if (roll < .37) kind = 'brute';
+  else if (roll < .55 && elapsed > 12) kind = 'spitter';
+  else if (roll < .69 && elapsed > 35) kind = 'splitter';
+  else if (roll < .82 && elapsed > 70) kind = 'shield';
+  else if (roll < .95 && elapsed > 110) kind = 'bomber';
 
   const profiles = {
     crawler: { name: '蚀星爪兽', radius: 14, speed: 54, hp: 1, color: '#d84c91', shape: 'spike' },
     wisp: { name: '幽蓝游灵', radius: 10, speed: 83, hp: 1, color: '#7bd5e8', shape: 'wisp' },
     brute: { name: '裂隙重兽', radius: 19, speed: 31, hp: 5, color: '#d87957', shape: 'brute' },
-    spitter: { name: '虚空喷吐者', radius: 14, speed: 34, hp: 2, color: '#a27ade', shape: 'spitter' }
+    spitter: { name: '虚空喷吐者', radius: 14, speed: 34, hp: 2, color: '#a27ade', shape: 'spitter' },
+    splitter: { name: '裂变孢子', radius: 16, speed: 43, hp: 3, color: '#a4e47a', shape: 'splitter' },
+    shardling: { name: '裂变幼体', radius: 8, speed: 76, hp: 1, color: '#d6f58a', shape: 'shardling' },
+    shield: { name: '棱甲守卫', radius: 17, speed: 29, hp: 6, color: '#61c5c7', shape: 'shield' },
+    bomber: { name: '自爆魇兽', radius: 13, speed: 57, hp: 2, color: '#ff855e', shape: 'bomber' }
   };
   const profile = profiles[kind];
-  const point = randomSpawnPoint();
+  const point = spawnOrigin
+    ? {
+      x: Math.max(28, Math.min(WORLD_W - 28, spawnOrigin.x + (Math.random() - .5) * 18)),
+      y: Math.max(28, Math.min(WORLD_H - 28, spawnOrigin.y + (Math.random() - .5) * 18))
+    }
+    : randomSpawnPoint();
   const scale = isElite ? 1.25 : 1;
   const nightmareScale = selectedDifficulty === 'nightmare' ? 1.18 : 1;
   const maxHp = Math.ceil((profile.hp + Math.floor(elapsed / 70)) * (isElite ? 5 : 1) * nightmareScale);
   enemies.push(pooledObject(enemyPool, {
     ...point,
     kind,
-    name: isElite ? `精英${kind === 'brute' ? '重装体' : kind === 'spitter' ? '裂隙射手' : '蚀星兽'}` : profile.name,
+    name: isElite ? `精英${profile.name}` : profile.name,
     r: profile.radius * scale,
     speed: profile.speed + Math.min(elapsed * .04, 22),
     hp: maxHp,
@@ -616,7 +876,9 @@ function spawnEnemy(forceElite = false) {
     wobble: Math.random() * Math.PI * 2,
     slowTimer: 0,
     slowFactor: 1,
-    bladeCooldown: 0
+    bladeCooldown: 0,
+    facingAngle: Math.atan2(player.y - point.y, player.x - point.x),
+    fuseTimer: 0
   }));
 }
 
@@ -641,6 +903,7 @@ function spawnBoss() {
     attackCooldown: 1,
     skillCooldown: 1.4,
     skillState: null,
+    phaseTwo: false,
     wobble: 0,
     slowTimer: 0,
     slowFactor: 1,
@@ -679,6 +942,13 @@ function moveEnemyTowardPlayer(enemy, dt, speedScale = 1) {
   const dx = player.x - enemy.x;
   const dy = player.y - enemy.y;
   const distance = Math.hypot(dx, dy) || 1;
+  const targetAngle = Math.atan2(dy, dx);
+  if (enemy.kind === 'shield') {
+    const delta = Math.atan2(Math.sin(targetAngle - enemy.facingAngle), Math.cos(targetAngle - enemy.facingAngle));
+    enemy.facingAngle += Math.max(-2.2 * dt, Math.min(2.2 * dt, delta));
+  } else {
+    enemy.facingAngle = targetAngle;
+  }
   const slowScale = enemy.slowTimer > 0 ? enemy.slowFactor : 1;
   enemy.x += dx / distance * enemy.speed * speedScale * slowScale * dt;
   enemy.y += dy / distance * enemy.speed * speedScale * slowScale * dt;
@@ -725,19 +995,35 @@ function updateSpitter(enemy, dt) {
 
 function startBossAttack(enemy) {
   if (enemy.kind === 'colossus') {
-    enemy.skillState = { phase: 'warning', timer: .95, x: player.x, y: player.y, radius: 132 };
+    enemy.skillState = { phase: 'warning', timer: .95, x: player.x, y: player.y, radius: enemy.phaseTwo ? 195 : 132 };
   } else if (enemy.kind === 'weaver') {
     enemy.skillState = { phase: 'warning', timer: .8, x: player.x, y: player.y };
   } else {
     const dx = player.x - enemy.x;
     const dy = player.y - enemy.y;
     const length = Math.hypot(dx, dy) || 1;
-    enemy.skillState = { phase: 'warning', timer: .72, dirX: dx / length, dirY: dy / length };
+    enemy.skillState = {
+      phase: 'warning',
+      timer: .72,
+      dirX: dx / length,
+      dirY: dy / length,
+      dashes: enemy.phaseTwo ? 2 : 1
+    };
   }
 }
 
 function updateBoss(enemy, dt) {
   enemy.wobble += dt * 1.5;
+  if (!enemy.phaseTwo && enemy.hp <= enemy.maxHp * .5) {
+    enemy.phaseTwo = true;
+    enemy.name = `${enemy.name}·狂化`;
+    enemy.skillName = `${enemy.skillName}·狂化`;
+    enemy.speed *= 1.25;
+    enemy.skillCooldown = Math.min(enemy.skillCooldown, 1.2);
+    burst(enemy.x, enemy.y, enemy.color, 24);
+    statusEl.textContent = `${enemy.name}进入狂化二阶段！`;
+    updateBossHud();
+  }
   const action = enemy.skillState;
   if (!action) {
     enemy.skillCooldown -= dt;
@@ -754,13 +1040,13 @@ function updateBoss(enemy, dt) {
     if (enemy.kind === 'colossus') {
       shockwaves.push({ x: action.x, y: action.y, radius: action.radius, life: .45, color: enemy.color });
       if (Math.hypot(player.x - action.x, player.y - action.y) < action.radius) {
-        damagePlayer(1, '蚀月巨像·地脉震击');
+        damagePlayer(enemy.phaseTwo ? 2 : 1, '蚀月巨像·地脉震击');
       }
-      enemy.skillCooldown = 4.8;
+      enemy.skillCooldown = enemy.phaseTwo ? 3.4 : 4.8;
       enemy.skillState = null;
     } else if (enemy.kind === 'weaver') {
-      fireHostileVolley(enemy, 3, .46);
-      enemy.skillCooldown = 3.6;
+      fireHostileVolley(enemy, enemy.phaseTwo ? 5 : 3, enemy.phaseTwo ? .9 : .46);
+      enemy.skillCooldown = enemy.phaseTwo ? 2.7 : 3.6;
       enemy.skillState = null;
     } else {
       action.phase = 'dash';
@@ -773,8 +1059,19 @@ function updateBoss(enemy, dt) {
   enemy.y += action.dirY * 520 * dt;
   action.timer -= dt;
   if (action.timer <= 0) {
-    enemy.skillCooldown = 4.2;
-    enemy.skillState = null;
+    if (enemy.phaseTwo && action.dashes > 1) {
+      action.dashes--;
+      const dx = player.x - enemy.x;
+      const dy = player.y - enemy.y;
+      const length = Math.hypot(dx, dy) || 1;
+      action.dirX = dx / length;
+      action.dirY = dy / length;
+      action.phase = 'warning';
+      action.timer = .28;
+    } else {
+      enemy.skillCooldown = enemy.phaseTwo ? 3 : 4.2;
+      enemy.skillState = null;
+    }
   }
 }
 
@@ -784,7 +1081,7 @@ function updateHostileProjectiles(dt) {
     shot.x += shot.vx * dt;
     shot.y += shot.vy * dt;
     shot.life -= dt;
-    if (shot.life <= 0 || shot.x < -24 || shot.x > W + 24 || shot.y < -24 || shot.y > H + 24) {
+    if (shot.life <= 0 || shot.x < -24 || shot.x > WORLD_W + 24 || shot.y < -24 || shot.y > WORLD_H + 24) {
       hostileProjectiles.splice(i, 1);
       recycleObject(hostileProjectilePool, shot);
       continue;
@@ -826,7 +1123,14 @@ function weaponDamage(baseDamage, weaponId) {
 function dealWeaponDamage(enemy, amount, weaponId) {
   const criticalChance = Math.min(.55, (character.critChance || 0) + (talentRanks.precision || 0) * .05);
   const critical = Math.random() < criticalChance;
-  const dealt = amount * (critical ? 2 : 1);
+  const areaWeapons = ['nova', 'lightning', 'seed', 'blades', 'bomb'];
+  let baseDamage = amount;
+  if (enemy.kind === 'shield' && !areaWeapons.includes(weaponId)) {
+    const incomingAngle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+    const angleDelta = Math.atan2(Math.sin(incomingAngle - enemy.facingAngle), Math.cos(incomingAngle - enemy.facingAngle));
+    if (Math.abs(angleDelta) < Math.PI / 2) baseDamage *= .3;
+  }
+  const dealt = baseDamage * (critical ? 2 : 1);
   enemy.hp -= dealt;
   damageByWeapon[weaponId] = (damageByWeapon[weaponId] || 0) + dealt;
   return dealt;
@@ -1021,17 +1325,45 @@ function updateWeapons(dt) {
   }
 }
 
-function endGame() {
+function finishRun(extracted = false) {
+  if (runFinalized) return;
   running = false;
+  runFinalized = true;
   choosingUpgrade = false;
-  const score = kills * 100 + Math.floor(elapsed);
+  updateDodgeButton();
+  levelUpScreen.classList.add('hidden');
+  levelUpScreen.setAttribute('aria-hidden', 'true');
+  objectiveHud.classList.add('hidden');
+  const score = Math.floor(elapsed * 10 + kills * 20);
+  const newAchievements = [];
+  const achievementConditions = {
+    'long-haul': elapsed >= 900,
+    untouched: elapsed >= 180 && damageTaken === 0,
+    extinction: kills >= 500,
+    evacuation: extracted
+  };
+  let achievementCoins = 0;
+  achievementDefinitions.forEach(achievement => {
+    if (!achievementConditions[achievement.id] || meta.achievements.includes(achievement.id)) return;
+    meta.achievements.push(achievement.id);
+    achievementCoins += achievement.reward;
+    newAchievements.push(achievement);
+  });
+  const earnedCoins = kills + Math.floor(elapsed / 60) * 10 + bossKills * 50 + achievementCoins;
+  meta.coins += earnedCoins;
+  meta.totalRuns++;
+  saveMeta();
+  renderMetaPanel();
+
   finalScoreEl.textContent = score;
   finalKillsEl.textContent = kills;
   finalTimeEl.textContent = formatTime(elapsed);
+  finalCoinsEl.textContent = `本局获得 ${earnedCoins} 星币${newAchievements.length ? ` · 成就奖励：${newAchievements.map(item => item.name).join('、')}` : ''}`;
   const topWeapon = Object.entries(damageByWeapon).sort((a, b) => b[1] - a[1])[0];
   const totalDamage = Object.values(damageByWeapon).reduce((sum, amount) => sum + amount, 0);
+  const damageLabels = { bomb: '星尘炸弹' };
   const weaponShare = topWeapon
-    ? `${weaponDefinitions[topWeapon[0]].name} ${Math.round(topWeapon[1] / totalDamage * 100)}%`
+    ? `${weaponDefinitions[topWeapon[0]]?.name || damageLabels[topWeapon[0]] || topWeapon[0]} ${Math.round(topWeapon[1] / totalDamage * 100)}%`
     : '尚无武器伤害';
   const enemyMix = Object.entries(killCounts)
     .sort((a, b) => b[1] - a[1])
@@ -1039,20 +1371,30 @@ function endGame() {
     .map(([kind, count]) => `${enemyLabels[kind] || kind} ${count}`)
     .join(' · ') || '尚无击破';
   document.getElementById('battleReport').replaceChildren(
+    reportItem('结局', extracted ? '成功撤离' : '星蚀吞没'),
     reportItem('主力武器', weaponShare),
     reportItem('击杀构成', enemyMix),
     reportItem('受到伤害', `${damageTaken} 点`),
+    reportItem('首领击破', `${bossKills} 个`),
     reportItem('难度', selectedDifficulty === 'nightmare' ? '噩梦' : '普通')
   );
+  gameOverScreen.querySelector('.eyebrow').textContent = extracted ? 'EVACUATION SUCCESS' : 'RUN ENDED';
+  document.getElementById('gameOverTitle').textContent = extracted ? '成功撤离星蚀区域' : '星蚀吞没了你';
   gameOverScreen.classList.remove('hidden');
-  statusEl.textContent = `星蚀降临 · 生存结束 · 击破 ${kills} · 承受伤害 ${damageTaken}`;
+  statusEl.textContent = extracted
+    ? `撤离成功 · 击破 ${kills} · 获得 ${earnedCoins} 星币`
+    : `星蚀降临 · 生存结束 · 击破 ${kills} · 承受伤害 ${damageTaken}`;
   try {
-    const records = ArcadeLeaderboard.record('survivor', score, `击破 ${kills} · ${formatTime(elapsed)} · Lv.${level}`);
+    const records = ArcadeLeaderboard.record('survivor', score, `${extracted ? '撤离成功' : '未能撤离'} · 击破 ${kills} · ${formatTime(elapsed)} · Lv.${level}`);
     ArcadeLeaderboard.render(leaderboardList, records);
   } catch (error) {
     leaderboardList.replaceChildren();
     statusEl.textContent = `排行榜保存失败：${error.message}`;
   }
+}
+
+function endGame() {
+  finishRun(false);
 }
 
 function reportItem(label, value) {
@@ -1066,15 +1408,119 @@ const enemyLabels = {
   wisp: '幽蓝游灵',
   brute: '裂隙重兽',
   spitter: '虚空喷吐者',
+  splitter: '裂变孢子',
+  shardling: '裂变幼体',
+  shield: '棱甲守卫',
+  bomber: '自爆魇兽',
   colossus: '蚀月巨像',
   weaver: '虚空织主',
   hunter: '星骸猎手'
 };
 
+function spawnExtractionBeacon() {
+  const landmark = mapLandmarks.reduce((farthest, current) => {
+    const currentDistance = Math.hypot(current.x - player.x, current.y - player.y);
+    const farthestDistance = Math.hypot(farthest.x - player.x, farthest.y - player.y);
+    return currentDistance > farthestDistance ? current : farthest;
+  });
+  extractionBeacon = { x: landmark.x, y: landmark.y, landmark: landmark.name };
+  objectiveHud.classList.remove('hidden');
+  objectiveText.textContent = `撤离信标：${landmark.name} · 前往信标并坚守 8 秒`;
+  statusEl.textContent = `撤离信标已出现：${landmark.name} · 敌潮仍在逼近`;
+}
+
+function updateExtraction(dt) {
+  if (!extractionBeacon && elapsed >= 600) spawnExtractionBeacon();
+  if (!extractionBeacon) return false;
+  const distance = Math.hypot(player.x - extractionBeacon.x, player.y - extractionBeacon.y);
+  isExtracting = distance < 62;
+  extractionProgress = isExtracting ? extractionProgress + dt : 0;
+  const progress = Math.min(1, extractionProgress / 8);
+  objectiveFill.style.width = `${progress * 100}%`;
+  objectiveTrack.setAttribute('aria-valuenow', String(Math.floor(Math.min(8, extractionProgress))));
+  objectiveText.textContent = isExtracting
+    ? `正在撤离 · 敌潮加剧 · ${Math.max(0, 8 - extractionProgress).toFixed(1)} 秒`
+    : `撤离信标：${extractionBeacon.landmark} · 距离 ${Math.round(distance)} · 坚守 8 秒`;
+  if (extractionProgress < 8) return false;
+  finishRun(true);
+  return true;
+}
+
+function removeEnemyWithoutReward(enemy) {
+  const index = enemies.indexOf(enemy);
+  if (index < 0) return;
+  enemies.splice(index, 1);
+  recycleObject(enemyPool, enemy, 420);
+}
+
+function updateBomber(enemy, dt) {
+  const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  if (distance > 112) {
+    enemy.fuseTimer = 0;
+    moveEnemyTowardPlayer(enemy, dt);
+    return false;
+  }
+  enemy.fuseTimer += dt;
+  if (enemy.fuseTimer < .8) {
+    moveEnemyTowardPlayer(enemy, dt, .72);
+    return false;
+  }
+  const { x, y } = enemy;
+  removeEnemyWithoutReward(enemy);
+  shockwaves.push({ x, y, radius: 102, life: .55, duration: .55, color: '#ff855e' });
+  burst(x, y, '#ff855e', 24);
+  if (distance < 102) damagePlayer(2, '自爆魇兽·爆燃');
+  return true;
+}
+
+function activatePhaseDodge() {
+  if (!running || choosingUpgrade || dashCooldown > 0) return;
+  dashTimer = .6;
+  dashCooldown = 4;
+  player.invulnerable = Math.max(player.invulnerable, .6);
+  statusEl.textContent = '相位闪避启动 · 0.6 秒无敌';
+  ArcadeCommon.Fx.playTone(720, .12, 'sine');
+  updateDodgeButton();
+}
+
+function collectExperienceOrbs() {
+  let amount = 0;
+  for (let index = orbs.length - 1; index >= 0; index--) {
+    const orb = orbs[index];
+    if (orb.type !== 'xp') continue;
+    amount += orb.value;
+    orbs.splice(index, 1);
+    recycleObject(orbPool, orb);
+  }
+  if (amount > 0) addExperience(amount);
+}
+
+function detonateStarBomb() {
+  const radius = Math.max(W, H) * .68;
+  shockwaves.push({ x: player.x, y: player.y, radius, life: .7, duration: .7, color: '#ffe28c' });
+  burst(player.x, player.y, '#ffe28c', 34);
+  let cleared = 0;
+  for (let index = enemies.length - 1; index >= 0; index--) {
+    const enemy = enemies[index];
+    if (Math.hypot(enemy.x - player.x, enemy.y - player.y) >= radius) continue;
+    if (enemy.isBoss) {
+      dealWeaponDamage(enemy, enemy.maxHp * .25, 'bomb');
+      if (enemy.hp <= 0) defeatEnemy(enemy);
+    } else {
+      defeatEnemy(enemy);
+    }
+    cleared++;
+  }
+  statusEl.textContent = `星尘炸弹清除了 ${cleared} 个附近目标`;
+}
+
 function update(dt) {
   if (!running || choosingUpgrade) return;
   elapsed += dt;
   player.invulnerable = Math.max(0, player.invulnerable - dt);
+  dashTimer = Math.max(0, dashTimer - dt);
+  dashCooldown = Math.max(0, dashCooldown - dt);
+  const movementSpeed = player.speed * (dashTimer > 0 ? 1.3 : 1);
 
   let dx = 0;
   let dy = 0;
@@ -1085,15 +1531,15 @@ function update(dt) {
   const length = Math.hypot(dx, dy);
   if (length > 0) {
     player.facing = Math.atan2(dy, dx);
-    player.x += dx / length * player.speed * dt;
-    player.y += dy / length * player.speed * dt;
+    player.x += dx / length * movementSpeed * dt;
+    player.y += dy / length * movementSpeed * dt;
   } else if (pointerActive && pointerTarget) {
     const targetX = pointerTarget.x - player.x;
     const targetY = pointerTarget.y - player.y;
     const targetDistance = Math.hypot(targetX, targetY);
     if (targetDistance > 4) {
       player.facing = Math.atan2(targetY, targetX);
-      const step = Math.min(targetDistance, player.speed * dt);
+      const step = Math.min(targetDistance, movementSpeed * dt);
       player.x += targetX / targetDistance * step;
       player.y += targetY / targetDistance * step;
     }
@@ -1101,12 +1547,14 @@ function update(dt) {
   player.x = Math.max(player.r + 4, Math.min(WORLD_W - player.r - 4, player.x));
   player.y = Math.max(player.r + 8, Math.min(WORLD_H - player.r - 4, player.y));
   updateCamera();
+  if (updateExtraction(dt)) return;
 
   spawnTimer -= dt;
   if (spawnTimer <= 0) {
     spawnEnemy();
     const enemyMultiplier = selectedDifficulty === 'nightmare' ? 1.5 : 1;
-    spawnTimer = Math.max(.34, .98 - elapsed * .0025) * (.8 + Math.random() * .4) / enemyMultiplier;
+    const extractionMultiplier = isExtracting ? 2 : 1;
+    spawnTimer = Math.max(.34, .98 - elapsed * .0025) * (.8 + Math.random() * .4) / (enemyMultiplier * extractionMultiplier);
   }
   if (elapsed >= nextBossAt && !enemies.some(enemy => enemy.isBoss)) spawnBoss();
   if (elapsed >= 24 && kills >= nextEliteKills) {
@@ -1115,11 +1563,17 @@ function update(dt) {
     statusEl.textContent = '精英追猎波来袭！优先击破重装敌人。';
   }
 
-  for (const enemy of enemies) {
+  for (let enemyIndex = enemies.length - 1; enemyIndex >= 0; enemyIndex--) {
+    const enemy = enemies[enemyIndex];
     enemy.slowTimer = Math.max(0, enemy.slowTimer - dt);
     if (enemy.isBoss) updateBoss(enemy, dt);
     else if (enemy.kind === 'spitter') updateSpitter(enemy, dt);
-    else moveEnemyTowardPlayer(enemy, dt);
+    else if (enemy.kind === 'bomber') {
+      if (updateBomber(enemy, dt)) {
+        if (!running) return;
+        continue;
+      }
+    } else moveEnemyTowardPlayer(enemy, dt);
     if (!running) return;
 
     const distance = Math.hypot(player.x - enemy.x, player.y - enemy.y);
@@ -1194,31 +1648,51 @@ function update(dt) {
     const orbX = player.x - orb.x;
     const orbY = player.y - orb.y;
     const distance = Math.hypot(orbX, orbY) || 1;
-    if (distance < pickupRadius * 2.2) {
+    if (orb.type === 'xp' && distance < pickupRadius * 2.2) {
       const pull = 85 + Math.max(0, pickupRadius * 2.2 - distance) * 2;
       orb.x += orbX / distance * pull * dt;
       orb.y += orbY / distance * pull * dt;
     }
     if (distance < player.r + pickupRadius) {
+      const type = orb.type || 'xp';
+      const value = orb.value;
       orbs.splice(i, 1);
       recycleObject(orbPool, orb);
-      burst(orb.x, orb.y, '#9defff', 7);
-      addExperience(orb.value);
-      ArcadeCommon.Fx.playTone(680, .055, 'sine');
+      const colors = { xp: '#9defff', health: '#ff8b9b', magnet: '#c6a9ff', bomb: '#ffe28c' };
+      burst(orb.x, orb.y, colors[type] || '#9defff', 7);
+      if (type === 'xp') {
+        addExperience(value);
+        ArcadeCommon.Fx.playTone(680, .055, 'sine');
+      } else if (type === 'health') {
+        player.hp = Math.min(player.maxHp, player.hp + 1);
+        statusEl.textContent = '拾取星海医疗包 · 恢复 1 点生命';
+        ArcadeCommon.Fx.playTone(560, .08, 'sine');
+      } else if (type === 'magnet') {
+        collectExperienceOrbs();
+        statusEl.textContent = '拾取星尘磁铁 · 吸收全场经验';
+        ArcadeCommon.Fx.playTone(760, .12, 'triangle');
+      } else if (type === 'bomb') {
+        detonateStarBomb();
+        ArcadeCommon.Fx.playTone(180, .2, 'sawtooth');
+      }
+      updateHud();
       if (choosingUpgrade) return;
     }
   }
 
-  for (let i = particles.length - 1; i >= 0; i--) {
+  let particleWriteIndex = 0;
+  for (let i = 0; i < particles.length; i++) {
     const particle = particles[i];
     particle.x += particle.vx * dt;
     particle.y += particle.vy * dt;
     particle.life -= dt;
     if (particle.life <= 0) {
-      particles.splice(i, 1);
       recycleObject(particlePool, particle);
+    } else {
+      particles[particleWriteIndex++] = particle;
     }
   }
+  particles.length = particleWriteIndex;
   updateHud();
 }
 
@@ -1301,6 +1775,50 @@ function drawEnemy(enemy) {
     ctx.fillStyle = '#f3d9ff';
     ctx.beginPath();
     ctx.arc(-5, 2, 2, 0, Math.PI * 2); ctx.arc(5, 2, 2, 0, Math.PI * 2); ctx.fill();
+  } else if (enemy.kind === 'splitter') {
+    ctx.fillStyle = '#52723c';
+    for (let i = 0; i < 3; i++) {
+      const angle = i / 3 * Math.PI * 2 + enemy.wobble * .25;
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * 8, Math.sin(angle) * 8, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f3ffd8';
+    ctx.beginPath(); ctx.arc(-3, -2, 2, 0, Math.PI * 2); ctx.arc(3, -2, 2, 0, Math.PI * 2); ctx.fill();
+  } else if (enemy.kind === 'shardling') {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, -13); ctx.lineTo(9, -3); ctx.lineTo(6, 9);
+    ctx.lineTo(0, 13); ctx.lineTo(-7, 7); ctx.lineTo(-9, -4); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#f5ffd8';
+    ctx.beginPath(); ctx.arc(-3, -1, 1.6, 0, Math.PI * 2); ctx.arc(3, -1, 1.6, 0, Math.PI * 2); ctx.fill();
+  } else if (enemy.kind === 'shield') {
+    ctx.fillStyle = '#244958';
+    ctx.beginPath(); ctx.moveTo(-14, -10); ctx.lineTo(0, -18); ctx.lineTo(14, -10); ctx.lineTo(15, 8); ctx.lineTo(0, 17); ctx.lineTo(-15, 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(0, 0, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.save();
+    ctx.rotate(enemy.facingAngle - enemy.wobble * .16);
+    ctx.fillStyle = '#d7ffff';
+    ctx.strokeStyle = '#3e9da8';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(5, -12); ctx.lineTo(19, -9); ctx.lineTo(24, 0); ctx.lineTo(19, 9); ctx.lineTo(5, 12); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.restore();
+  } else if (enemy.kind === 'bomber') {
+    ctx.fillStyle = '#6e322f';
+    ctx.beginPath(); ctx.arc(0, 2, 14, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = color;
+    ctx.beginPath(); ctx.arc(0, 2, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffd8a1'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(1, -8); ctx.quadraticCurveTo(8, -15, 12, -13); ctx.stroke();
+    ctx.fillStyle = '#fff0bd';
+    ctx.beginPath(); ctx.arc(12, -13, 2.5 + Math.sin(elapsed * 20) * 1.2, 0, Math.PI * 2); ctx.fill();
+    if (enemy.fuseTimer > 0) {
+      ctx.strokeStyle = '#ff6f56'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, 20 + enemy.fuseTimer * 10, 0, Math.PI * 2); ctx.stroke();
+    }
   } else if (enemy.kind === 'colossus') {
     ctx.fillStyle = '#4d1f36';
     ctx.beginPath();
@@ -1356,7 +1874,7 @@ function drawEnemy(enemy) {
 
   ctx.shadowBlur = 0;
   if (enemy.isElite || enemy.isBoss) {
-    ctx.strokeStyle = enemy.isBoss ? '#fff0bd' : '#ffe19b';
+    ctx.strokeStyle = enemy.isBoss ? enemy.phaseTwo ? '#ff8b62' : '#fff0bd' : '#ffe19b';
     ctx.lineWidth = enemy.isBoss ? 2 : 1.5;
     ctx.beginPath();
     ctx.arc(0, 0, 26, 0, Math.PI * 2);
@@ -1434,7 +1952,9 @@ function drawPlayer() {
     medic: { robe: '#725ba8', trim: '#f1e7ff', hair: '#d9c9ff', glow: '#c6a9ff' },
     frost: { robe: '#397ca5', trim: '#d8f8ff', hair: '#b8f5ff', glow: '#83e7ff' },
     storm: { robe: '#65552c', trim: '#ffe28c', hair: '#fff0b0', glow: '#ffe28c' },
-    grove: { robe: '#326f53', trim: '#b9f4a2', hair: '#c9f39d', glow: '#9af0c1' }
+    grove: { robe: '#326f53', trim: '#b9f4a2', hair: '#c9f39d', glow: '#9af0c1' },
+    prism: { robe: '#276d83', trim: '#a8fff2', hair: '#d2faff', glow: '#82f5ff' },
+    eclipse: { robe: '#462c70', trim: '#f1a8ff', hair: '#e9c2ff', glow: '#c07aff' }
   };
   const palette = palettes[selectedCharacterId] || palettes.astral;
   ctx.save();
@@ -1448,6 +1968,13 @@ function drawPlayer() {
   ctx.beginPath();
   ctx.arc(0, 0, 21, 0, Math.PI * 2);
   ctx.fill();
+  if (dashTimer > 0) {
+    ctx.strokeStyle = '#7ff4ff';
+    ctx.lineWidth = 2.5;
+    ctx.globalAlpha = .65 + Math.sin(elapsed * 24) * .25;
+    ctx.beginPath(); ctx.arc(0, 0, 27 + (1 - dashTimer / .6) * 8, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
 
   ctx.shadowBlur = 6;
   ctx.fillStyle = selectedCharacterId === 'blade' ? '#241b36' : palette.robe;
@@ -1514,6 +2041,19 @@ function drawPlayer() {
     ctx.lineTo(9, 5);
     ctx.closePath();
     ctx.fill();
+  } else if (selectedCharacterId === 'prism') {
+    ctx.strokeStyle = '#b7ffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(13, 1, 13, -.9, .9); ctx.stroke();
+    ctx.fillStyle = '#edffff';
+    ctx.beginPath(); ctx.moveTo(20, -8); ctx.lineTo(26, 0); ctx.lineTo(20, 8); ctx.lineTo(14, 0); ctx.closePath(); ctx.fill();
+  } else if (selectedCharacterId === 'eclipse') {
+    ctx.fillStyle = '#251744';
+    ctx.beginPath(); ctx.arc(-15, -12, 9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e9b5ff';
+    ctx.beginPath(); ctx.arc(-18, -14, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#251744';
+    ctx.beginPath(); ctx.arc(-15, -17, 7, 0, Math.PI * 2); ctx.fill();
   } else if (selectedCharacterId === 'blade') {
     ctx.strokeStyle = '#ffb5df';
     ctx.lineWidth = 2.2;
@@ -1857,22 +2397,28 @@ function drawMinimap() {
     miniMapCtx.arc(enemy.x * scaleX, enemy.y * scaleY, enemy.isBoss ? 3.5 : 2, 0, Math.PI * 2);
     miniMapCtx.fill();
   }
+  if (extractionBeacon) {
+    miniMapCtx.fillStyle = '#7ff4ff';
+    miniMapCtx.beginPath();
+    miniMapCtx.arc(extractionBeacon.x * scaleX, extractionBeacon.y * scaleY, 3.5, 0, Math.PI * 2);
+    miniMapCtx.fill();
+    miniMapCtx.strokeStyle = '#a4f3ff';
+    miniMapCtx.stroke();
+  }
   miniMapCtx.fillStyle = '#e8ffff';
   miniMapCtx.beginPath();
   miniMapCtx.arc(player.x * scaleX, player.y * scaleY, 3, 0, Math.PI * 2);
   miniMapCtx.fill();
 }
 
-function drawBossIndicator() {
-  const boss = enemies.find(enemy => enemy.isBoss);
-  if (!boss) return;
+function drawTargetIndicator(target, color, label, offset = 0) {
   const playerX = player.x - camera.x;
   const playerY = player.y - camera.y;
-  const bossX = boss.x - camera.x;
-  const bossY = boss.y - camera.y;
-  if (bossX >= 0 && bossX <= W && bossY >= 0 && bossY <= H) return;
-  const dx = boss.x - player.x;
-  const dy = boss.y - player.y;
+  const targetX = target.x - camera.x;
+  const targetY = target.y - camera.y;
+  if (targetX >= 0 && targetX <= W && targetY >= 0 && targetY <= H) return;
+  const dx = target.x - player.x;
+  const dy = target.y - player.y;
   const angle = Math.atan2(dy, dx);
   const margin = 30;
   const intersections = [];
@@ -1882,22 +2428,54 @@ function drawBossIndicator() {
   if (dy < 0) intersections.push((margin - playerY) / dy);
   const scale = Math.min(...intersections.filter(value => value >= 0));
   if (!Number.isFinite(scale)) return;
-  const x = playerX + dx * scale;
-  const y = playerY + dy * scale;
+  const x = playerX + dx * scale + Math.cos(angle + Math.PI / 2) * offset;
+  const y = playerY + dy * scale + Math.sin(angle + Math.PI / 2) * offset;
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
-  ctx.fillStyle = '#ff789f';
-  ctx.shadowColor = '#ff789f';
+  ctx.fillStyle = color;
+  ctx.shadowColor = color;
   ctx.shadowBlur = 12;
   ctx.beginPath();
   ctx.moveTo(14, 0); ctx.lineTo(-8, -8); ctx.lineTo(-5, 0); ctx.lineTo(-8, 8);
   ctx.closePath(); ctx.fill();
   ctx.restore();
-  ctx.fillStyle = '#ffd4e1';
+  ctx.fillStyle = color;
   ctx.font = '10px Microsoft YaHei, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('首领', x, y + 18);
+  ctx.fillText(label, x, y + 18);
+}
+
+function drawBossIndicator() {
+  const boss = enemies.find(enemy => enemy.isBoss);
+  if (boss) drawTargetIndicator(boss, '#ff789f', '首领', -12);
+}
+
+function drawExtractionIndicator() {
+  if (extractionBeacon) drawTargetIndicator(extractionBeacon, '#7ff4ff', '信标', 12);
+}
+
+function drawExtractionBeacon() {
+  if (!extractionBeacon) return;
+  const pulse = .5 + .5 * Math.sin(elapsed * 4);
+  ctx.save();
+  ctx.translate(extractionBeacon.x, extractionBeacon.y);
+  ctx.globalAlpha = .6 + pulse * .3;
+  ctx.strokeStyle = '#7ff4ff';
+  ctx.fillStyle = 'rgba(95, 231, 255, .18)';
+  ctx.shadowColor = '#7ff4ff';
+  ctx.shadowBlur = 22;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 48 + pulse * 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e8ffff';
+  ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(17, 0); ctx.lineTo(0, 22); ctx.lineTo(-17, 0); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.fillStyle = '#baf7ff';
+  ctx.font = '12px Microsoft YaHei, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('撤离信标', extractionBeacon.x, extractionBeacon.y - 58);
+  ctx.restore();
 }
 
 function draw() {
@@ -1914,6 +2492,7 @@ function draw() {
   ctx.fillRect(camera.x, camera.y, W, H);
 
   drawWorldMap();
+  drawExtractionBeacon();
   ctx.strokeStyle = 'rgba(169, 147, 220, .045)';
   ctx.lineWidth = 1;
   const firstGridX = Math.floor(camera.x / GRID_SIZE) * GRID_SIZE;
@@ -1959,16 +2538,28 @@ function draw() {
     ctx.save();
     ctx.translate(orb.x, orb.y);
     ctx.rotate(orb.phase);
-    ctx.shadowColor = '#7cecff';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = '#a4f3ff';
-    ctx.beginPath();
-    ctx.moveTo(0, -orb.r);
-    ctx.lineTo(orb.r * .75, 0);
-    ctx.lineTo(0, orb.r);
-    ctx.lineTo(-orb.r * .75, 0);
-    ctx.closePath();
-    ctx.fill();
+    const type = orb.type || 'xp';
+    const pickupColors = { xp: '#a4f3ff', health: '#ff8b9b', magnet: '#c6a9ff', bomb: '#ffe28c' };
+    ctx.shadowColor = pickupColors[type];
+    ctx.shadowBlur = type === 'xp' ? 14 : 18;
+    ctx.fillStyle = pickupColors[type];
+    if (type === 'xp') {
+      ctx.beginPath();
+      ctx.moveTo(0, -orb.r);
+      ctx.lineTo(orb.r * .75, 0);
+      ctx.lineTo(0, orb.r);
+      ctx.lineTo(-orb.r * .75, 0);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, orb.r, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#211b39';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(type === 'health' ? '+' : type === 'magnet' ? 'M' : '✹', 0, 1);
+    }
     ctx.restore();
   }
   for (const wave of shockwaves) {
@@ -1979,7 +2570,7 @@ function draw() {
     ctx.shadowBlur = 14;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.arc(wave.x, wave.y, wave.radius * (1 - wave.life / .45), 0, Math.PI * 2);
+    ctx.arc(wave.x, wave.y, wave.radius * Math.max(0, 1 - wave.life / (wave.duration || .45)), 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
   }
@@ -2033,18 +2624,65 @@ function draw() {
   ctx.restore();
   drawMinimap();
   drawBossIndicator();
+  drawExtractionIndicator();
 }
 
 function startGame() {
   if (ArcadeCommon.Pause.isPaused()) return;
+  if (!meta.unlockedCharacters.includes(selectedCharacterId)) {
+    statusEl.textContent = `${characters[selectedCharacterId].name}尚未解锁`;
+    return;
+  }
   resetGame();
   running = true;
+  pendingLevelUps = meta.bonuses.startingTalentRank;
   startScreen.classList.add('hidden');
   levelUpScreen.classList.add('hidden');
   levelUpScreen.setAttribute('aria-hidden', 'true');
   gameOverScreen.classList.add('hidden');
+  updateHud();
   statusEl.textContent = `${character.name}加入战斗 · ${weaponDefinitions[character.weapon].name}已装备`;
   ArcadeCommon.Fx.playTone(430, .1, 'triangle');
+  if (pendingLevelUps > 0) showLevelUp();
+}
+
+function purchaseMetaUpgrade(id) {
+  if (!metaWritable) return;
+  const cost = id === 'prism' || id === 'eclipse'
+    ? characterUnlockCosts[id]
+    : id === 'xp' ? 150 + meta.bonuses.xpRank * 150 : 250 + meta.bonuses.startingTalentRank * 200;
+  if (meta.coins < cost) return;
+  if (id === 'prism' || id === 'eclipse') {
+    if (meta.unlockedCharacters.includes(id)) return;
+    meta.unlockedCharacters.push(id);
+    selectedCharacterId = id;
+    character = characters[id];
+    weaponLevels = { [character.weapon]: 1 };
+    talentRanks = {};
+    player.speed = 245 + character.speedBonus;
+    player.maxHp = 5 + character.maxHpBonus;
+    player.hp = player.maxHp;
+    characterChoicesEl.querySelectorAll('.character-choice').forEach(button => {
+      const selected = button.dataset.character === id;
+      button.classList.toggle('selected', selected);
+      button.setAttribute('aria-pressed', String(selected));
+    });
+  } else if (id === 'xp') {
+    if (meta.bonuses.xpRank >= 5) return;
+    meta.bonuses.xpRank++;
+  } else if (id === 'talent') {
+    if (meta.bonuses.startingTalentRank >= 3) return;
+    meta.bonuses.startingTalentRank++;
+  } else {
+    return;
+  }
+  meta.coins -= cost;
+  saveMeta();
+  renderMetaPanel();
+  updateHud();
+  statusEl.textContent = id === 'xp'
+    ? `永久经验增益提升至 +${meta.bonuses.xpRank * 5}%`
+    : id === 'talent' ? `每局将获得 ${meta.bonuses.startingTalentRank} 点起始天赋` : `${characters[id].name}已加入远征`;
 }
 
 function movePointer(event) {
@@ -2057,12 +2695,28 @@ function movePointer(event) {
 
 document.getElementById('startButton').addEventListener('click', startGame);
 document.getElementById('restartButton').addEventListener('click', startGame);
+document.getElementById('backToStartButton').addEventListener('click', () => {
+  gameOverScreen.classList.add('hidden');
+  startScreen.classList.remove('hidden');
+  renderMetaPanel();
+});
+document.getElementById('rerollUpgrade').addEventListener('click', rerollUpgrades);
+document.getElementById('skipUpgrade').addEventListener('click', skipUpgrade);
+phaseDodgeButton.addEventListener('click', activatePhaseDodge);
+document.querySelector('.meta-purchases').addEventListener('click', event => {
+  const button = event.target.closest('[data-meta-purchase]');
+  if (button && !button.disabled) purchaseMetaUpgrade(button.dataset.metaPurchase);
+});
 difficultySelect.addEventListener('change', () => {
   selectedDifficulty = difficultySelect.value;
 });
 characterChoicesEl.addEventListener('click', event => {
   const choice = event.target.closest('[data-character]');
   if (!choice || !characters[choice.dataset.character]) return;
+  if (!meta.unlockedCharacters.includes(choice.dataset.character)) {
+    statusEl.textContent = `${characters[choice.dataset.character].name}需要 ${characterUnlockCosts[choice.dataset.character]} 星币解锁`;
+    return;
+  }
   selectedCharacterId = choice.dataset.character;
   characterChoicesEl.querySelectorAll('.character-choice').forEach(button => {
     const selected = button === choice;
@@ -2078,8 +2732,13 @@ characterChoicesEl.addEventListener('click', event => {
   updateHud();
 });
 window.addEventListener('keydown', event => {
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (ArcadeCommon.Pause.isPaused()) return;
+  if (event.code === 'Space') {
+    event.preventDefault();
+    if (!event.repeat) activatePhaseDodge();
+    return;
+  }
+  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   keys[key] = true;
   if (event.key.startsWith('Arrow')) event.preventDefault();
 });
@@ -2103,5 +2762,6 @@ canvas.addEventListener('pointercancel', () => {
 });
 
 resetGame();
+renderMetaPanel();
 draw();
 ArcadeCommon.Loop.start(update, draw);
